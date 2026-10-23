@@ -36,7 +36,14 @@ function grafLayout(spec, width, expanded = false) {
     : Math.round(Math.max(narrow ? 300 : 340, Math.min(spec.id === 'pris' ? 400 : 470, width * ratio)));
   layout.margin = {l: narrow ? 58 : 64, r: 20, t: 30, b: 50, autoexpand: false};
   layout.showlegend = false;
-  layout.hoverlabel = {bgcolor: '#ffffff', bordercolor: '#dce0e5', font: {family: 'Segoe UI, sans-serif', size: 12, color: '#202327'}, namelength: -1};
+  layout.font = {...layout.font, family: 'Segoe UI, sans-serif', color: '#203c40', size: 11};
+  layout.paper_bgcolor = '#ffffff';
+  layout.plot_bgcolor = '#ffffff';
+  for (const axis of ['xaxis', 'yaxis']) {
+    layout[axis] = {...layout[axis], gridcolor: '#e8efea', linecolor: '#c3d4c9', zerolinecolor: '#d4dfda',
+      tickfont: {...layout[axis]?.tickfont, color: '#607375', size: 10}};
+  }
+  layout.hoverlabel = {bgcolor: '#ffffff', bordercolor: '#d4dfda', font: {family: 'Segoe UI, sans-serif', size: 12, color: '#203c40'}, namelength: -1};
   layout.annotations = kopi(spec.thresholdAnnotations || []);
   return layout;
 }

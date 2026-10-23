@@ -135,7 +135,13 @@ pipe-selector/
 |-- rapport_ai.py              Valgfri tekstvurdering
 |-- config.py                  Prosjektrelative stier og .env-innlesing
 |-- data/RØR.csv               Rørkatalog
-|-- static/index.html          HTML, CSS og JavaScript uten byggverktøy
+|-- static/index.html          Tilgjengelig appskall og prosjektoppsett
+|-- static/app.js              Skjema, API-kall, validering og rapporthandling
+|-- static/results.js          Anbefaling, nøkkeltall og resultattabeller
+|-- static/analysis.js          Sammenligningsutvalg og analysefaner
+|-- static/graphs.js            Interaktive grafer og eksporttilstand
+|-- static/styles.css          Designvariabler, layout og skjema
+|-- static/charts.css          Responsivt analyseområde
 |-- tests/                     pytest-tester
 |-- docs/faglig-grunnlag.md     Formler, enheter og katalogformat
 |-- requirements.txt           Avhengigheter
@@ -143,6 +149,9 @@ pipe-selector/
 ```
 
 ## Faglig grunnlag og begrensninger
+
+[Frontend og brukerflyt](docs/frontend.md) beskriver grensesnittets struktur,
+tilstand og kontroller. Grensesnittet bruker lokale ressurser uten byggesteg.
 
 Hydraulikken bruker Darcy-Weisbach med iterativ Colebrook-White for turbulent
 strømning og `f = 64/Re` for laminær strømning. Oppdrift beregnes fra volum

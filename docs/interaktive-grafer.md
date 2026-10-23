@@ -38,7 +38,8 @@ prosjektets resultater i frontend.
 
 ## Ett arbeidsområde
 
-`static/index.html` leverer beregningsresultat og rapporthandling;
+`static/index.html` leverer appskallet; `static/results.js` presenterer
+beregningsresultatet, og `static/app.js` eier skjema og rapporthandling.
 `static/analysis.js` orkestrerer rørvalg, faner og behovsstyrt grafoppretting.
 `static/graphs.js` eier grafpresentasjon og interaksjonstilstand.
 Pris, sammenligning og enkeltrør deler ett arbeidsområde med faner.
@@ -124,7 +125,7 @@ Et renere grensesnitt skal derfor ikke fjerne teknisk rapportinformasjon.
 ## Kontroll og begrensninger
 
 Kjør Python-testene med `python -m pytest` og JavaScript-kontrollene med
-`node --test tests/test_graphs.cjs`. I prosjektets Windows-miljø brukes
+`node --test tests/test_app.cjs tests/test_graphs.cjs`. I prosjektets Windows-miljø brukes
 `.venv/Scripts/python.exe` dersom `python` ikke finnes i PATH.
 
 Python-kontrollene dekker uendrede kurvedata, grenser, referanseverdier,

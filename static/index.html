@@ -1,471 +1,169 @@
 <!DOCTYPE html>
-<html lang="no">
+<html lang="nb">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PipeSelector · Pumpeledningskalkulator</title>
-<link rel="stylesheet" href="styles.css">
-<script src="vendor/plotly-basic-3.1.0.min.js"></script>
-<script src="graphs.js"></script>
-<script src="analysis.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#123c46">
+  <meta name="description" content="Dimensjoner PE-pumpeledninger. Sammenlign hydraulikk, ballast og kostnader med et tydelig beregningsgrunnlag.">
+  <title>PipeSelector · Pumpeledningskalkulator</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="charts.css">
+  <script defer src="vendor/plotly-basic-3.1.0.min.js"></script>
+  <script defer src="graphs.js"></script>
+  <script defer src="analysis.js"></script>
+  <script defer src="results.js"></script>
+  <script defer src="app.js"></script>
 </head>
 <body>
-<a class="hopp-lenke" href="#prosjekt">Hopp til prosjektgrunnlag</a>
-<header class="toppfelt">
-  <div class="side toppfelt-innhold">
-    <a class="merkenavn" href="./" aria-label="PipeSelector – forsiden">Pipe<span>Selector</span></a>
-    <span class="produktkategori">PE-rør <span aria-hidden="true">/</span> Pumpeledninger</span>
-  </div>
-</header>
-<main class="side">
-  <div class="introduksjon">
-    <p class="overlinje">Pumpeledningskalkulator</p>
-    <h1>Dimensjoner med<br>presisjon.</h1>
-    <p class="undertittel">Fra prosjektgrunnlag til anbefalt PE-rør.<br class="stor-skjerm"> Sammenlign hydraulikk, ballast og kostnad i én beregning.</p>
-  </div>
-
-  <div id="feil-boks" class="feilmelding skjult" role="alert"></div>
-
-  <form id="skjema">
-    <section class="skjemaseksjon" id="prosjekt" aria-labelledby="prosjekt-tittel">
-      <div class="seksjonsintro">
-        <span class="steg" aria-hidden="true">01</span>
-        <h2 id="prosjekt-tittel">Prosjektgrunnlag</h2>
-        <p>Oppgi dimensjonerende verdier og velg aktuelle rørklasser.</p>
-      </div>
-      <div class="seksjonsinnhold">
-      <div class="rad">
-        <div class="felt">
-          <label for="qdim">Dimensjonerende vannmengde <span class="symbol">Qdim</span></label>
-          <div class="input-enhet"><input type="number" id="qdim" name="qdim" step="any" min="0.01" required value="300" aria-describedby="qdim-enhet"><span id="qdim-enhet">l/s</span></div>
-        </div>
-        <div class="felt">
-          <label for="lengde">Ledningslengde</label>
-          <div class="input-enhet"><input type="number" id="lengde" name="lengde" step="any" min="0.01" required value="10250" aria-describedby="lengde-enhet"><span id="lengde-enhet">m</span></div>
-        </div>
-      </div>
-
-      <fieldset aria-describedby="sdr-hjelp">
-        <legend>Tillatte SDR-klasser</legend>
-        <p class="felthjelp" id="sdr-hjelp">Velg minst én klasse fra rørkatalogen.</p>
-        <div class="sdr-liste" id="sdr-liste">
-          <span class="info">Laster tilgjengelige SDR-klasser fra rørkatalogen …</span>
-        </div>
-      </fieldset>
-      </div>
-    </section>
-
-    <section class="skjemaseksjon" aria-labelledby="rangering-tittel">
-      <div class="seksjonsintro">
-        <span class="steg" aria-hidden="true">02</span>
-        <h2 id="rangering-tittel">Rangeringsstrategi</h2>
-        <p>Velg hva som skal veie tyngst blant de godkjente rørene.</p>
-      </div>
-      <div class="seksjonsinnhold">
-      <div class="felt">
-        <label for="strategi">Hvordan skal anbefalt rør velges blant de godkjente?</label>
-        <select id="strategi" name="strategi">
-          <option value="billigste_godkjent">Billigste godkjente</option>
-          <option value="best_hydraulisk">Best hydraulisk (du velger prioritet)</option>
-          <option value="balansert">Balansert (50% pris / 25% hastighet / 25% skjærspenning)</option>
-          <option value="egendefinert_vekting">Egendefinert vekting</option>
-        </select>
-      </div>
-
-      <div id="best-hydraulisk-felt" class="skjult">
-        <p class="info">Kryss av hvilke mål som skal telle, og sett prioritet (1 = viktigst). Uavgjort brytes av neste prioritet.</p>
-        <div class="prioritet-rad">
-          <input type="checkbox" id="hydraulisk-tap" class="hydraulisk-valg" value="margin_totalt_tap">
-          <label for="hydraulisk-tap">Margin til maks totalt tap</label>
-          <input type="number" class="hydraulisk-prioritet" min="1" value="1" aria-label="Prioritet: margin til maks totalt tap">
-        </div>
-        <div class="prioritet-rad">
-          <input type="checkbox" id="hydraulisk-skjaer" class="hydraulisk-valg" value="margin_skjaerspenning">
-          <label for="hydraulisk-skjaer">Margin over min. skjærspenning</label>
-          <input type="number" class="hydraulisk-prioritet" min="1" value="2" aria-label="Prioritet: margin over min. skjærspenning">
-        </div>
-        <div class="prioritet-rad">
-          <input type="checkbox" id="hydraulisk-hastighet" class="hydraulisk-valg" value="margin_hastighet">
-          <label for="hydraulisk-hastighet">Margin over min. vannhastighet</label>
-          <input type="number" class="hydraulisk-prioritet" min="1" value="3" aria-label="Prioritet: margin over min. vannhastighet">
-        </div>
-      </div>
-
-      <div id="egendefinert-vekting-felt" class="skjult">
-        <p class="info">Vekter trenger ikke summere til 100 % - de normaliseres automatisk.</p>
-        <div class="rad">
-          <div class="felt">
-            <label for="vekt-pris">Vekt: pris</label>
-            <input type="number" id="vekt-pris" step="any" min="0" value="50">
-          </div>
-          <div class="felt">
-            <label for="vekt-hastighet">Vekt: hastighet</label>
-            <input type="number" id="vekt-hastighet" step="any" min="0" value="25">
-          </div>
-          <div class="felt">
-            <label for="vekt-skjaer">Vekt: skjærspenning</label>
-            <input type="number" id="vekt-skjaer" step="any" min="0" value="25">
-          </div>
-        </div>
-      </div>
-      </div>
-    </section>
-
-    <section class="avansert-seksjon" aria-label="Avanserte innstillinger">
-      <details>
-        <summary>Avanserte innstillinger <span class="summary-hjelp">Kravgrenser, kostnader og materialverdier</span></summary>
-        <p class="info">Standardverdiene brukes med mindre du endrer dem.</p>
-        <div class="rad" id="standardverdi-felt">
-          <span class="info">Laster standardverdier …</span>
-        </div>
-      </details>
-    </section>
-
-    <div class="beregn-handlinger">
-      <p class="info" id="beregn-status" role="status">Anbefalingen vurderes mot prosjektets krav.</p>
-      <button type="submit" id="beregn-knapp" disabled>Beregn og sammenlign <span aria-hidden="true">↗</span></button>
+  <a class="hopp-lenke" href="#prosjekt">Hopp til prosjektgrunnlag</a>
+  <header class="toppfelt">
+    <div class="side toppfelt-innhold">
+      <a class="merkenavn" href="./" aria-label="PipeSelector – forsiden">
+        <svg class="merke" viewBox="0 0 36 36" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="15" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18" r="9" stroke="currentColor" stroke-width="2"/><path d="M2 18h9m14 0h9M18 2v7m0 18v7" stroke="currentColor" stroke-width="2"/></svg>
+        <span>Pipe<strong>Selector</strong></span>
+      </a>
+      <nav class="hovednav" aria-label="Hovedmeny">
+        <a href="#prosjekt" aria-current="page">Dimensjonering</a>
+        <button type="button" id="grunnlag-aapne">Faglig grunnlag <span aria-hidden="true">↗</span></button>
+      </nav>
+      <span class="produktkategori">VANN &amp; AVLØP <span>PE-pumpeledninger</span></span>
     </div>
-  </form>
+  </header>
 
-  <section id="resultat" aria-labelledby="resultat-tittel" class="skjult"></section>
-  <footer class="sidefot"><span>PipeSelector</span><span>Hydraulisk dimensjonering av PE-rør</span></footer>
-</main>
-
-<script>
-const API = "";
-
-// Fysiske systemkonstanter kan overstyres i API-et, men vises ikke i skjemaet.
-const STANDARDVERDI_FELT = [
-  { navn: "ruhet_mm", tittel: "Ruhet [mm]" },
-  { navn: "kinematisk_viskositet_m2_s", tittel: "Kinematisk viskositet [m²/s]" },
-  { navn: "sum_singulaertapskoeffisienter", tittel: "Sum singulærtapskoeffisienter, Tk" },
-  { navn: "maks_totalt_tap_m", tittel: "Maks totalt tap [m]" },
-  { navn: "min_hastighet_m_s", tittel: "Min. vannhastighet [m/s]" },
-  { navn: "min_skjaerspenning_pa", tittel: "Min. skjærspenning [Pa]" },
-  { navn: "pris_ror_kr_per_kg", tittel: "Rørpris [kr/kg]" },
-  { navn: "pris_lodd_kr_per_kg", tittel: "Loddpris [kr/kg]" },
-  { navn: "pris_legging_sjo_kr_per_kg", tittel: "Leggekostnad sjø [kr/kg]" },
-  { navn: "lengde_land_m", tittel: "Lengde på land [m]" },
-  { navn: "dimensjonerende_ringspenning_mpa", tittel: "Dimensjonerende ringspenning σ [MPa] (trykklasse)" },
-];
-
-let standardverdier = {};
-
-async function lastInnGrunnlag() {
-  try {
-    const [defaultsResp, katalogResp] = await Promise.all([
-      fetch(`${API}/api/defaults`),
-      fetch(`${API}/api/pipe-catalog/options`),
-    ]);
-    const defaults = await defaultsResp.json();
-    const katalog = await katalogResp.json();
-
-    standardverdier = defaults.standardverdier;
-    tegnStandardverdiFelt();
-    tegnSdrListe(katalog.tilgjengelige_sdr);
-    document.getElementById("beregn-knapp").disabled = false;
-  } catch (feil) {
-    visFeil("Klarte ikke å laste standardverdier/rørkatalog fra API-et: " + feil);
-  }
-}
-
-function tegnStandardverdiFelt() {
-  const container = document.getElementById("standardverdi-felt");
-  container.innerHTML = "";
-
-  for (const { navn, tittel } of STANDARDVERDI_FELT) {
-    const div = document.createElement("div");
-    div.className = "felt";
-    div.innerHTML = `
-      <label for="std-${navn}">${tittel}</label>
-      <input type="number" step="any" id="std-${navn}" data-felt="${navn}" value="${standardverdier[navn]}">
-    `;
-    container.appendChild(div);
-  }
-}
-
-function tegnSdrListe(sdrKlasser) {
-  const container = document.getElementById("sdr-liste");
-  container.innerHTML = "";
-
-  const sortert = [...sdrKlasser].sort((a, b) => a - b);
-  // Forhåndsvalget gjelder bare skjemaet; API-et krever eksplisitt SDR-valg.
-  const forhaandsvalgt = new Set([13.6, 17.0]);
-
-  for (const sdr of sortert) {
-    const id = `sdr-${sdr}`;
-    const span = document.createElement("span");
-    span.className = "sdr-valg";
-    const sdrTekst = String(sdr).replace(".", ",");
-    span.innerHTML = `
-      <input type="checkbox" class="sdr-checkbox" id="${id}" value="${sdr}" ${forhaandsvalgt.has(sdr) ? "checked" : ""}>
-      <label for="${id}">SDR ${sdrTekst}</label>
-    `;
-    container.appendChild(span);
-  }
-}
-
-document.getElementById("strategi").addEventListener("change", (e) => {
-  document.getElementById("best-hydraulisk-felt").classList.toggle("skjult", e.target.value !== "best_hydraulisk");
-  document.getElementById("egendefinert-vekting-felt").classList.toggle("skjult", e.target.value !== "egendefinert_vekting");
-});
-
-function hentValgteSdr() {
-  return Array.from(document.querySelectorAll(".sdr-checkbox:checked")).map(cb => parseFloat(cb.value));
-}
-
-function hentHydrauliskPrioritet() {
-  const valgte = Array.from(document.querySelectorAll(".hydraulisk-valg:checked"));
-  return valgte
-    .map(cb => ({
-      mal: cb.value,
-      prioritet: parseFloat(cb.closest(".prioritet-rad").querySelector(".hydraulisk-prioritet").value),
-    }))
-    .sort((a, b) => a.prioritet - b.prioritet)
-    .map(v => v.mal);
-}
-
-function byggInput() {
-  const input = {
-    qdim_l_s: parseFloat(document.getElementById("qdim").value),
-    lengde_m: parseFloat(document.getElementById("lengde").value),
-    tillatte_sdr: hentValgteSdr(),
-  };
-
-  document.querySelectorAll("#standardverdi-felt input[data-felt]").forEach(el => {
-    input[el.dataset.felt] = parseFloat(el.value);
-  });
-
-  return input;
-}
-
-function byggRangering() {
-  const strategi = document.getElementById("strategi").value;
-  const rangering = { strategi };
-
-  if (strategi === "best_hydraulisk") {
-    rangering.hydraulisk_prioritet = hentHydrauliskPrioritet();
-  }
-
-  if (strategi === "egendefinert_vekting") {
-    rangering.vekter = {
-      pris: parseFloat(document.getElementById("vekt-pris").value),
-      hastighet: parseFloat(document.getElementById("vekt-hastighet").value),
-      skjaerspenning: parseFloat(document.getElementById("vekt-skjaer").value),
-    };
-  }
-
-  return rangering;
-}
-
-function visFeil(melding) {
-  const boks = document.getElementById("feil-boks");
-  boks.textContent = melding;
-  boks.classList.remove("skjult");
-  boks.scrollIntoView({ block: "nearest" });
-}
-
-function skjulFeil() {
-  document.getElementById("feil-boks").classList.add("skjult");
-}
-
-function formatTall(verdi, desimaler = 2) {
-  return Number(verdi).toLocaleString("nb-NO", { minimumFractionDigits: desimaler, maximumFractionDigits: desimaler });
-}
-
-function rorNavn(ror) {
-  return `DN${Math.round(ror.dn_od_mm)} ${ror.sdr_navn}`;
-}
-
-function visResultat(data) {
-  const resultat = data.resultat;
-  const container = document.getElementById("resultat");
-  container.classList.remove("skjult");
-  container.innerHTML = `
-    <div class="resultat-topp">
+  <main class="side">
+    <div class="introduksjon">
       <div>
-        <p class="overlinje">Beregning og sammenligning</p>
-        <h2 id="resultat-tittel" tabindex="-1">Ditt beregningsresultat</h2>
+        <p class="overlinje">Pumpeledningskalkulator</p>
+        <h1>Riktig rør. Tydelig beslutning.</h1>
+        <p class="undertittel">Vurder hydraulikk, ballast og kostnad. Finn alternativet som passer prosjektets krav.</p>
+      </div>
+      <ol class="arbeidssteg" aria-label="Arbeidsflyt">
+        <li class="aktiv"><span>01</span> Definer</li>
+        <li id="steg-resultat"><span>02</span> Vurder</li>
+        <li id="steg-analyse"><span>03</span> Sammenlign</li>
+      </ol>
+    </div>
+
+    <div class="arbeidsomraade">
+      <aside class="prosjektpanel" aria-label="Beregningsoppsett">
+        <form id="skjema">
+          <div class="panelhode">
+            <div><p class="overlinje">01 / Beregningsoppsett</p><h2 id="prosjekt-tittel">Prosjektgrunnlag</h2></div>
+            <span class="panelikon" aria-hidden="true">⌁</span>
+          </div>
+
+          <div id="feil-boks" class="feilmelding skjult" role="alert" tabindex="-1"></div>
+          <button type="button" class="sekundaer grunnlag-proev" id="grunnlag-proev" hidden>Prøv å laste grunnlaget på nytt</button>
+
+          <section class="skjemaseksjon" id="prosjekt" aria-labelledby="prosjekt-tittel">
+            <div class="felt">
+              <label for="qdim">Dimensjonerende vannmengde <span class="symbol">Qdim</span></label>
+              <div class="input-enhet"><input type="number" id="qdim" name="qdim" step="any" min="0.01" required value="300" aria-describedby="qdim-enhet"><span id="qdim-enhet">l/s</span></div>
+            </div>
+            <div class="felt">
+              <label for="lengde">Ledningslengde <span class="symbol">L</span></label>
+              <div class="input-enhet"><input type="number" id="lengde" name="lengde" step="any" min="0.01" required value="10250" aria-describedby="lengde-enhet"><span id="lengde-enhet">m</span></div>
+            </div>
+            <fieldset aria-describedby="sdr-hjelp" id="sdr-felt">
+              <legend>Tillatte SDR-klasser</legend>
+              <p class="felthjelp" id="sdr-hjelp">Velg klassene som skal vurderes.</p>
+              <div class="sdr-liste" id="sdr-liste"><span class="info lastetekst">Laster rørkatalog …</span></div>
+            </fieldset>
+          </section>
+
+          <section class="skjemaseksjon rangering-seksjon" aria-labelledby="rangering-tittel">
+            <div class="seksjonslinje"><span class="seksjonsnummer" aria-hidden="true">02</span><h2 id="rangering-tittel">Valg av anbefaling</h2></div>
+            <div class="felt">
+              <label class="sr-only" for="strategi">Rangeringsstrategi</label>
+              <select id="strategi" name="strategi" aria-describedby="strategi-hjelp">
+                <option value="billigste_godkjent">Laveste kostnad</option>
+                <option value="best_hydraulisk">Best hydraulisk</option>
+                <option value="balansert">Balansert vurdering</option>
+                <option value="egendefinert_vekting">Egendefinert vekting</option>
+              </select>
+              <p class="felthjelp" id="strategi-hjelp">Anbefaler røret med lavest kostnad blant de godkjente.</p>
+            </div>
+            <div id="best-hydraulisk-felt" class="skjult">
+              <p class="info">Velg minst ett mål. Laveste prioritetstall vurderes først; neste mål avgjør ved lik margin.</p>
+              <div class="prioritet-hode"><span>Hydraulisk mål</span><span>Prioritet</span></div>
+              <div class="prioritet-rad"><input type="checkbox" id="hydraulisk-tap" class="hydraulisk-valg" value="margin_totalt_tap"><label for="hydraulisk-tap">Margin til maks. totalt tap</label><input type="number" class="hydraulisk-prioritet" min="1" step="any" value="1" disabled aria-label="Prioritet: margin til maks totalt tap"></div>
+              <div class="prioritet-rad"><input type="checkbox" id="hydraulisk-skjaer" class="hydraulisk-valg" value="margin_skjaerspenning"><label for="hydraulisk-skjaer">Margin over min. skjærspenning</label><input type="number" class="hydraulisk-prioritet" min="1" step="any" value="2" disabled aria-label="Prioritet: margin over min. skjærspenning"></div>
+              <div class="prioritet-rad"><input type="checkbox" id="hydraulisk-hastighet" class="hydraulisk-valg" value="margin_hastighet"><label for="hydraulisk-hastighet">Margin over min. hastighet</label><input type="number" class="hydraulisk-prioritet" min="1" step="any" value="3" disabled aria-label="Prioritet: margin over min. vannhastighet"></div>
+            </div>
+            <div id="egendefinert-vekting-felt" class="skjult">
+              <p class="info">Bruk positive vekter. De normaliseres automatisk og trenger ikke summere til 100.</p>
+              <div class="vekt-rad">
+                <div class="felt"><label for="vekt-pris">Pris</label><input type="number" id="vekt-pris" step="any" min="0" value="50" disabled required></div>
+                <div class="felt"><label for="vekt-hastighet">Hastighet</label><input type="number" id="vekt-hastighet" step="any" min="0" value="25" disabled required></div>
+                <div class="felt"><label for="vekt-skjaer">Skjærsp.</label><input type="number" id="vekt-skjaer" step="any" min="0" value="25" disabled required></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="avansert-seksjon" aria-label="Avanserte innstillinger">
+            <details id="avansert">
+              <summary>Forutsetninger og krav <span id="endret-antall" class="antallmerke" hidden></span><span class="summary-hjelp">Kravgrenser, hydraulikk og kostnader</span></summary>
+              <div class="avansert-intro"><p class="info">Verdier fra beregningsmodellen. Tilpass ved behov.</p><button type="button" id="standard-tilbakestill" class="tekstknapp" disabled>Gjenopprett standardverdier</button></div>
+              <div id="standardverdi-felt"><span class="info lastetekst">Laster standardverdier …</span></div>
+            </details>
+          </section>
+
+          <div class="beregn-handlinger">
+            <button type="submit" id="beregn-knapp" disabled><span>Beregn alternativer</span><span aria-hidden="true">→</span></button>
+            <p class="info" id="beregn-status" role="status">Laster beregningsgrunnlag …</p>
+          </div>
+        </form>
+        <p class="modellmerknad"><span aria-hidden="true">ⓘ</span> Totalt tap omfatter friksjon og singulærtap. Statisk løftehøyde inngår ikke.</p>
+      </aside>
+
+      <div class="resultatpanel" id="resultater">
+        <div id="utdatert" class="utdatert" role="status" hidden><div><strong>Prosjektgrunnlaget er endret</strong><span>Resultatene nedenfor gjelder forrige beregning.</span></div><button type="submit" form="skjema" class="sekundaer">Oppdater beregning <span aria-hidden="true">↻</span></button></div>
+        <div id="beregning-laster" class="beregning-laster" role="status" hidden><span class="spinner" aria-hidden="true"></span><div><strong>Beregner røralternativer</strong><span>Kontrollerer hydraulikk, ballast, kostnader og prosjektkrav …</span></div></div>
+
+        <section id="tomtilstand" class="tomtilstand" aria-labelledby="tom-tittel">
+          <div class="tom-hode"><p class="overlinje">Fra prosjektgrunnlag til rørvalg</p><span class="etikett">PE / Pumpeledning</span></div>
+          <div class="tom-illustrasjon" aria-hidden="true">
+            <svg viewBox="0 0 650 260" fill="none">
+              <defs><pattern id="rutenett" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" stroke="#dce7e5" stroke-width=".7"/></pattern><linearGradient id="rorflate" x1="160" y1="70" x2="500" y2="190" gradientUnits="userSpaceOnUse"><stop stop-color="#d0e4df"/><stop offset="1" stop-color="#a6cbc3"/></linearGradient></defs>
+              <rect width="650" height="260" fill="url(#rutenett)"/>
+              <path d="M60 205h530M114 45v173M548 45v173" stroke="#a6c0ba" stroke-dasharray="4 5"/>
+              <path d="M191 68h269c36 0 64 28 64 62s-28 62-64 62H191" fill="url(#rorflate)" stroke="#5d9386" stroke-width="1.5"/>
+              <ellipse cx="191" cy="130" rx="64" ry="62" fill="#e8f1ee" stroke="#457b70" stroke-width="1.5"/>
+              <ellipse cx="191" cy="130" rx="48" ry="46" fill="#c0dcd5" stroke="#457b70" stroke-width="1.5"/>
+              <path d="M147 146c15-14 28 10 45-3s27 8 43-1v2c-6 19-22 32-44 32s-39-13-44-30Z" fill="#71a99d"/>
+              <path d="M260 130h185m-12-7 12 7-12 7M96 130h41m-10-7 10 7-10 7" stroke="#28685e" stroke-width="2" stroke-linecap="round"/>
+              <path d="M277 80h163M277 180h163" stroke="#63998c" stroke-width="1"/>
+              <path d="M114 225h434m-434-5v10m434-10v10" stroke="#7fa69b"/>
+              <circle cx="191" cy="130" r="3" fill="#28685e"/>
+            </svg>
+            <span class="illustrasjon-notat">Hydraulikk · Ballast · Kostnad</span>
+          </div>
+          <div class="tom-tekst"><h2 id="tom-tittel">Et godt rørvalg starter med grunnlaget.</h2><p>Oppgi prosjektets dimensjonerende verdier. PipeSelector beregner aktuelle rør og viser hvilke som oppfyller kravene.</p></div>
+          <ol class="tom-steg">
+            <li><span>01</span><div><strong>Definer prosjektet</strong><p>Vannmengde, lengde og SDR-klasser.</p></div></li>
+            <li><span>02</span><div><strong>Vurder anbefalingen</strong><p>Kravkontroll og tekniske nøkkeltall.</p></div></li>
+            <li><span>03</span><div><strong>Sammenlign og dokumenter</strong><p>Interaktive grafer og PDF-rapport.</p></div></li>
+          </ol>
+          <div class="tom-fot"><span class="statusprikk" aria-hidden="true"></span><span id="katalog-status" role="status">Kobler til rørkatalogen …</span><span class="tom-fot-hoyre">PE-rør fra prosjektkatalogen</span></div>
+        </section>
+
+        <section id="resultat" aria-labelledby="resultat-tittel" class="skjult"><h2 id="resultat-tittel" tabindex="-1">Beregningsresultat</h2></section>
       </div>
     </div>
-  `;
+    <footer class="sidefot"><span>PipeSelector <span class="fotdeler">/</span> Beslutningsstøtte for vanninfrastruktur</span><span>Beregnede resultater må vurderes mot prosjektets forhold.</span></footer>
+  </main>
 
-  if (!resultat.anbefalt) {
-    const kort = document.createElement("div");
-    kort.className = "feilmelding";
-    kort.textContent = "Ingen rør er godkjent for de gitte kravene. Se underkjente rør under for avviksårsaker.";
-    container.appendChild(kort);
-  } else {
-    const a = resultat.anbefalt;
-    const kort = document.createElement("div");
-    kort.className = "anbefaling-kort";
-    kort.innerHTML = `
-      <div class="anbefaling-topp">
-        <div>
-          <p class="overlinje">Anbefalt alternativ</p>
-          <h3>DN${Math.round(a.dn_od_mm)} <span>${a.sdr_navn}</span></h3>
-          <span class="statusmerke">Godkjent iht. krav</span>
-        </div>
-        <div class="anbefalt-pris">
-          <span class="navn">Beregnet totalkostnad</span>
-          <span class="verdi">${formatTall(a.pris_mnok)}</span><span class="enhet">MNOK</span>
-        </div>
-      </div>
-      <p class="begrunnelse">${resultat.anbefalingsbegrunnelse}</p>
-      <div class="noekkeltall">
-        <div><div class="navn">Vannhastighet</div><div class="verdi">${formatTall(a.vannhastighet_m_s, 3)} <span class="enhet">m/s</span></div></div>
-        <div><div class="navn">Skjærspenning</div><div class="verdi">${formatTall(a.skjaerspenning_pa, 3)} <span class="enhet">Pa</span></div></div>
-        <div><div class="navn">Totalt tap</div><div class="verdi">${formatTall(a.totalt_tap_m)} <span class="enhet">m</span></div></div>
-      </div>
-      <div class="tekniske-detaljer">
-        <div><div class="navn">Indre diameter</div><div class="verdi">${formatTall(a.indre_diameter_mm, 1)} mm</div></div>
-        <div><div class="navn">Trykk / tillatt (SDR)</div><div class="verdi">${formatTall(a.trykk_fra_totalt_tap_bar, 2)} / ${formatTall(a.tillatt_trykk_bar, 2)} bar</div></div>
-        <div><div class="navn">Maks. utvendig diameter ved trykket</div><div class="verdi">${formatTall(a.maks_utvendig_diameter_mm, 0)} mm</div></div>
-      </div>
-    `;
-    container.appendChild(kort);
-  }
-
-  const sammendrag = document.createElement("p");
-  sammendrag.className = "resultat-sammendrag";
-  sammendrag.innerHTML = `<span><strong>${data.sammendrag.antall_beregnet}</strong> alternativer beregnet</span><span><strong>${data.sammendrag.antall_godkjent}</strong> godkjent</span><span><strong>${data.sammendrag.antall_underkjent}</strong> underkjent</span>`;
-  container.appendChild(sammendrag);
-
-  if (resultat.godkjente.length > 0) {
-    const kort = document.createElement("div");
-    kort.className = "kort";
-    kort.innerHTML = '<h3 id="godkjente-tittel">Godkjente rør</h3><p class="info tabell-hjelp" id="tabell-hjelp">Sammenlign nøkkeltallene. Anbefalt alternativ er markert. På smale skjermer kan tabellen rulles sidelengs.</p>';
-
-    const tabell = document.createElement("table");
-    tabell.innerHTML = `
-      <caption class="sr-only">Godkjente rør med hydrauliske nøkkeltall og kostnad</caption>
-      <thead>
-        <tr>
-          <th scope="col">Rør</th><th scope="col">Indre diameter <span class="tabell-enhet">mm</span></th><th scope="col">Hastighet <span class="tabell-enhet">m/s</span></th>
-          <th scope="col">Totalt tap <span class="tabell-enhet">m</span></th><th scope="col">Skjærspenning <span class="tabell-enhet">Pa</span></th>
-          <th scope="col">Trykk / tillatt <span class="tabell-enhet">bar</span></th><th scope="col">Pris <span class="tabell-enhet">MNOK</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        ${resultat.godkjente.map(r => `
-          <tr class="${resultat.anbefalt && r.dn_od_mm === resultat.anbefalt.dn_od_mm && r.sdr === resultat.anbefalt.sdr ? "anbefalt-rad" : ""}">
-            <td>${rorNavn(r)}${resultat.anbefalt && r.dn_od_mm === resultat.anbefalt.dn_od_mm && r.sdr === resultat.anbefalt.sdr ? '<span class="radmerke">Anbefalt</span>' : ""}</td>
-            <td>${formatTall(r.indre_diameter_mm, 1)}</td>
-            <td>${formatTall(r.vannhastighet_m_s, 3)}</td>
-            <td>${formatTall(r.totalt_tap_m)}</td>
-            <td>${formatTall(r.skjaerspenning_pa, 3)}</td>
-            <td>${formatTall(r.trykk_fra_totalt_tap_bar, 2)} / ${formatTall(r.tillatt_trykk_bar, 2)}</td>
-            <td>${formatTall(r.pris_mnok)}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    `;
-    const tabellomraade = document.createElement("div");
-    tabellomraade.className = "tabell-omraade";
-    tabellomraade.tabIndex = 0;
-    tabellomraade.setAttribute("role", "region");
-    tabellomraade.setAttribute("aria-labelledby", "godkjente-tittel");
-    tabellomraade.setAttribute("aria-describedby", "tabell-hjelp");
-    tabellomraade.appendChild(tabell);
-    kort.appendChild(tabellomraade);
-    container.appendChild(kort);
-  }
-
-  if (resultat.underkjente.length > 0) {
-    const kort = document.createElement("div");
-    kort.className = "underkjente";
-    const detaljer = document.createElement("details");
-    detaljer.innerHTML = `<summary>Vis ${resultat.underkjente.length} underkjente rør</summary>`;
-    const liste = document.createElement("ul");
-    liste.className = "avvik-liste";
-    liste.innerHTML = resultat.underkjente
-      .map(r => `<li><strong>${rorNavn(r)}:</strong> ${r.avviksarsaker.join("; ")}</li>`)
-      .join("");
-    detaljer.appendChild(liste);
-    kort.appendChild(detaljer);
-    container.appendChild(kort);
-  }
-}
-
-async function lastNedRapport(payload, knapp, status) {
-  knapp.disabled = true;
-  knapp.textContent = "Lager rapport …";
-  status.className = "rapport-status info";
-  status.textContent = "";
-  try {
-    const grafer = await eksporterGrafer();
-    const resp = await fetch(`${API}/api/calculations/report`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...payload, grafer }),
-    });
-    if (!resp.ok) {
-      const data = await resp.json();
-      throw new Error(typeof data.detail === "string" ? data.detail : "Kunne ikke lage rapporten.");
-    }
-    const url = URL.createObjectURL(await resp.blob());
-    const lenke = document.createElement("a");
-    lenke.href = url;
-    lenke.download = "pipeselector-rapport.pdf";
-    document.body.appendChild(lenke);
-    lenke.click();
-    lenke.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = "Rapport lastet ned.";
-  } catch (feil) {
-    status.className = "rapport-status feilmelding";
-    status.textContent = "Rapporten kunne ikke lastes ned: " + feil.message;
-  } finally {
-    knapp.disabled = false;
-    knapp.textContent = "Last ned rapport";
-  }
-}
-
-document.getElementById("skjema").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  skjulFeil();
-
-  const knapp = document.getElementById("beregn-knapp");
-  knapp.disabled = true;
-  knapp.textContent = "Beregner …";
-  document.getElementById("beregn-status").textContent = "Vurderer røralternativer mot prosjektets krav …";
-  rensGrafer(document.getElementById("resultat"));
-  document.getElementById("resultat").innerHTML = "";
-  document.getElementById("resultat").classList.add("skjult");
-
-  try {
-    const payload = { input: byggInput(), rangering: byggRangering() };
-
-    const resp = await fetch(`${API}/api/calculations`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await resp.json();
-
-    if (!resp.ok) {
-      const detalj = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
-      visFeil("Beregningen feilet: " + detalj);
-      document.getElementById("resultat").innerHTML = "";
-      return;
-    }
-
-    visResultat(data);
-    const overskrift = document.getElementById("resultat-tittel");
-    overskrift.focus({ preventScroll: true });
-    overskrift.scrollIntoView({ block: "start" });
-    await lagAnalyseOmraade(payload, data.resultat);
-  } catch (feil) {
-    visFeil("Klarte ikke å nå API-et: " + feil);
-  } finally {
-    knapp.disabled = false;
-    knapp.innerHTML = 'Beregn og sammenlign <span aria-hidden="true">↗</span>';
-    document.getElementById("beregn-status").textContent = "Anbefalingen vurderes mot prosjektets krav.";
-  }
-});
-
-lastInnGrunnlag();
-</script>
+  <dialog id="grunnlag-dialog" class="grunnlag-dialog" aria-labelledby="grunnlag-tittel">
+    <div class="dialoghode"><div><p class="overlinje">Metode og avgrensning</p><h2 id="grunnlag-tittel">Faglig grunnlag</h2></div><button type="button" id="grunnlag-lukk" class="ikonknapp" aria-label="Lukk faglig grunnlag">×</button></div>
+    <div class="dialoginnhold">
+      <p class="dialog-lead">PipeSelector sammenligner PE-rør for pumpeledninger ut fra prosjektets inndata og rørkatalogen. Anbefalingen velges bare blant godkjente alternativer.</p>
+      <h3>Hydraulikk</h3><p>Friksjonstap beregnes med Darcy–Weisbach. Friksjonsfaktoren følger Colebrook–White ved turbulent strømning og 64/Re ved laminær strømning. Totalt tap er friksjonstap pluss singulærtap; statisk løftehøyde inngår ikke.</p>
+      <h3>Kravkontroll</h3><p>Alle krav må være oppfylt: minste vannhastighet, minste skjærspenning, maksimalt totalt tap, tillatt SDR-trykk, maksimal trykkavhengig diameter og SDR ≤ 19. Underkjente alternativer vises med konkrete avviksårsaker.</p><p><strong>Maks. utvendig diameter ved trykket</strong> er en separat kravkontroll, med fast materialkonstant 6,3 MPa. Materialspenningen under forutsetninger brukes i SDR-trykkontrollen.</p>
+      <h3>Ballast og kostnader</h3><p>Oppdrift bygger på fortrengt volum og tetthet. Kostnaden omfatter rør, betongballast og oppgitt sjøleggekostnad. Hele ledningslengden behandles som sjølagt når sjølengde ikke er spesifisert i API-et. Oppgitt landlengde gir en egen rørkostnad.</p>
+      <h3>Rangering</h3><p>Laveste kostnad velger det rimeligste godkjente røret. Best hydraulisk følger den valgte prioriteringen av marginer. Balansert vurdering vekter pris 50 %, hastighet 25 % og skjærspenning 25 %. Egendefinerte vekter normaliseres automatisk blant de godkjente alternativene.</p>
+      <div class="metodenotat">Verktøyet er beslutningsstøtte. Katalogdata, forutsetninger og resultater må vurderes mot prosjektspesifikke forhold og erstatter ikke detaljprosjektering.</div>
+    </div>
+  </dialog>
 </body>
 </html>

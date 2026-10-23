@@ -173,6 +173,73 @@ test('Failed comparison rendering leaves report locked',async()=>{
   await form.events.submit({preventDefault(){}});assert.equal(w.area.querySelector('.analyse-rapport').hidden,true);assert.equal(w.area.querySelector('.feilmelding').hidden,false);
 });
 
+test('Recommendation is preselected but plotting and report generation remain explicit',async()=>{
+  const r=runtime(),w=workspace(r,3);w.result.anbefalt=w.result.godkjente[1];
+  await r.context.lagAnalyseOmraade(w.payload,w.result);
+  const inputs=w.area.querySelectorAll('input').filter(n=>n.type==='checkbox');
+  assert.deepEqual(inputs.map(n=>n.checked),[false,true,false]);
+  assert.equal(r.plots.length,1);assert.equal(button(w.area,'Plott valgte rør').disabled,false);
+  assert.equal(w.area.querySelector('.analyse-rapport').hidden,true);
+  assert.equal(w.area.querySelector('.grafvalg-handlinger').querySelector('span').textContent,'1 rør valgt');
+  await w.area.querySelector('form').events.submit({preventDefault(){}});
+  assert.equal(w.area.querySelector('.analyse-rapport').hidden,false);
+});
+
+test('Changing a plotted selection clears stale summary, curves and report availability',async()=>{
+  const r=runtime(),w=workspace(r,1);w.result.anbefalt=w.result.godkjente[0];
+  await r.context.lagAnalyseOmraade(w.payload,w.result);
+  const form=w.area.querySelector('form');await form.events.submit({preventDefault(){}});
+  const selection=w.area.querySelector('.analyse-utvalg');
+  assert.equal(selection.querySelector('summary').textContent,'1 rør i sammenligningen · Endre utvalg');
+  form.querySelector('input').checked=false;form.events.change();await settle();
+  assert.equal(selection.open,true);assert.equal(selection.querySelector('summary').textContent,'Velg rør til sammenligning');
+  assert.equal(w.area.querySelector('.analyse-rapport').hidden,true);
+  assert.equal(button(w.area,'Sammenligning').disabled,true);assert.equal(button(w.area,'Enkeltrør').disabled,true);
+  assert.equal(button(w.area,'Plott valgte rør').disabled,true);
+  assert.match(w.area.querySelector('.grafvalg-handlinger').querySelector('span').textContent,/Velg minst ett rør/);
+});
+
+test('Initial price request exposes loading and retry without losing selected pipes',async()=>{
+  const r=runtime(),w=workspace(r,1);w.result.anbefalt=w.result.godkjente[0];
+  const success=r.context.fetch;let release;
+  r.context.fetch=()=>new Promise(resolve=>{release=resolve;});
+  const pending=r.context.lagAnalyseOmraade(w.payload,w.result);
+  assert.equal(w.area.querySelector('.analyse-lastestatus').hidden,false);
+  assert.equal(w.area.querySelector('.analyse-viewport').attrs['aria-busy'],'true');
+  assert.equal(button(w.area,'Plott valgte rør').disabled,true);
+  release({ok:false,json:async()=>({detail:'Serveren er utilgjengelig.'})});await pending;
+  assert.equal(w.area.querySelector('.feilmelding').hidden,false);
+  assert.equal(button(w.area,'Prøv igjen').hidden,false);
+  r.context.fetch=success;await button(w.area,'Prøv igjen').events.click();
+  assert.equal(w.area.querySelector('.feilmelding').hidden,true);
+  assert.equal(w.area.querySelector('.analyse-lastestatus').hidden,true);
+  assert.equal(button(w.area,'Plott valgte rør').disabled,false);
+  assert.equal(w.area.querySelector('input').checked,true);
+  assert.equal(button(w.area,'Pris').focused,true);
+});
+
+test('Comparison rendering can be retried and unlocks the report only after success',async()=>{
+  const r=runtime(),w=workspace(r,1);w.result.anbefalt=w.result.godkjente[0];
+  await r.context.lagAnalyseOmraade(w.payload,w.result);r.Plotly.failId='samlet';
+  await w.area.querySelector('form').events.submit({preventDefault(){}});
+  assert.equal(w.area.querySelector('.analyse-rapport').hidden,true);
+  r.Plotly.failId=null;await button(w.area,'Prøv igjen').events.click();
+  assert.equal(w.area.querySelector('.analyse-rapport').hidden,false);
+  assert.equal(w.area.querySelector('.analyse-utvalg').open,false);
+  assert.equal(w.area.querySelector('.analyse-utvalg').querySelector('summary').textContent,'1 rør i sammenligningen · Endre utvalg');
+  assert.equal(button(w.area,'Sammenligning').focused,true);
+});
+
+test('No approved pipes retains the diagnostic price graph and explains comparison availability',async()=>{
+  const r=runtime(),w=workspace(r,3);w.result.godkjente=[];
+  await r.context.lagAnalyseOmraade(w.payload,w.result);
+  assert.equal(w.area.querySelector('.analyse-utvalg'),null);
+  assert.match(w.area.querySelector('.analyse-tom').textContent,/Prisgrafen viser alle beregnede alternativer/);
+  assert.equal(r.plots.length,1);assert.equal(r.plots[0].dataset.grafId,'pris');
+  assert.equal(button(w.area,'Sammenligning').disabled,true);
+  assert.equal(w.area.querySelector('.analyse-rapport').hidden,true);
+});
+
 test('Keyboard pin and reference inspection keep focus on replacement controls',async()=>{
   const r=runtime(),area=r.area();await r.context.tegnInteraktivGraf(spec(1),area,{input:{},valgte_ror:[1]});
   const pin=button(area,'Fest punkt i grafen');pin.focus();await pin.events.click();
