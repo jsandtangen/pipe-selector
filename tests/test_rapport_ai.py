@@ -234,8 +234,8 @@ def test_pdf_presenterer_vurderingen_mellom_sammenligning_og_grafer(rapport, mon
     monkeypatch.setattr(rapport_pdf, "Paragraph", paragraph)
     pdf = rapport_pdf.lag_rapport_pdf(rapport)
     assert pdf.startswith(b"%PDF-")
-    assert tekster.index("5. Sammenligning av valgte alternativer") < tekster.index("Faglig vurdering")
-    assert tekster.index("Faglig vurdering") < tekster.index("6. Sammenligningsgrafer")
+    assert tekster.index("Valgte alternativer") < tekster.index("Faglig vurdering")
+    assert tekster.index("Faglig vurdering") < tekster.index("Hastighet og skjærspenning")
     assert all(a in tekster for a in VURDERING.split("\n\n"))
     rapport.faglig_vurdering = None
     assert rapport.model_dump() == for_rapport

@@ -40,7 +40,8 @@ forhåndsvisningen eller lenken under for å åpne PDF-en.
   maksimal utvendig diameter og SDR-grense.
 - Oppdrift, betongballast og kostnader fordelt på sjø- og landlengde.
 - Rangering etter laveste pris, hydrauliske marginer eller vektet score.
-- Prisgraf, ledningskarakteristikker og PDF med beregningsgrunnlag og sammenligning.
+- Prisgraf og ledningskarakteristikker med beregningsgrunnlag og sammenligning.
+- Mobiltilpasset PDF, full A4-rapport og redigerbar Word-rapport (.docx).
 - CSV- og Excel-eksport av oppdrift/lodd-tabeller fra kommandolinjen.
 - Valgfri AI-formulert vurdering i PDF-en, basert på eksisterende rapportdata.
 
@@ -105,6 +106,20 @@ Ved aktivering sendes et utdrag av rapportdata til OpenAI Responses API.
 Teksten skal forklare eksisterende resultater, men er ikke faglig verifisert.
 Manglende nøkkel, timeout eller API-feil gir en vanlig PDF uten vurderingen.
 Ingen OpenAI-kall utføres i testene.
+
+## Rapporteksport
+
+Etter «Plott valgte rør» blir tre rapportformater tilgjengelige nederst i
+resultatvisningen: mobilrapport, full PDF og redigerbar Word-rapport.
+Word-filen har vanlige overskriftsstiler, redigerbare resultattabeller,
+prosjektfelt og plass til egen faglig vurdering. Grafer er utskiftbare bilder,
+med referanseverdier og utvalgte kurvepunkter i egne redigerbare tabeller.
+Alle formatene bruker den samme beregningen og det eksplisitte rørutvalget.
+
+API: `POST /api/calculations/report` (full PDF),
+`POST /api/calculations/report/mobile` (mobil-PDF) og
+`POST /api/calculations/report/docx` (Word). Alle tar samme `RapportRequest`.
+Se [rapportdesign og redigering](docs/rapporter.md).
 
 ## Tester
 

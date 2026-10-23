@@ -14,6 +14,7 @@ from plotting import lag_grafer_for_ui
 from rapport import lag_rapportdata
 from rapport_ai import generer_faglig_vurdering
 from rapport_pdf import lag_rapport_pdf
+from rapport_docx import DOCX_MIME, lag_rapport_docx
 from grafeksport import GrafEksport
 from visualisering import lag_interaktive_grafer
 from tjenester import beregn_pumpeledning
@@ -174,9 +175,8 @@ def interaktive_grafer(foresporsel: GrafRequest):
         raise HTTPException(status_code=400, detail=str(feil))
 
 
-@app.post("/api/calculations/report", response_class=Response,
-          responses={200: {"content": {"application/pdf": {}}}})
-def last_ned_rapport(foresporsel: RapportRequest):
+def _lag_validert_rapport(foresporsel: RapportRequest):
+    """Samme beregning, rørutvalg og grafkontroll for alle rapportformater."""
     resultat = _utfor_beregning(foresporsel)
     try:
         rapportdata = lag_rapportdata(resultat, valgte_ror=foresporsel.valgte_ror)
@@ -191,6 +191,13 @@ def last_ned_rapport(foresporsel: RapportRequest):
     except ValueError as feil:
         raise HTTPException(status_code=400, detail=str(feil))
 
+    return rapportdata
+
+
+@app.post("/api/calculations/report", response_class=Response,
+          responses={200: {"content": {"application/pdf": {}}}})
+def last_ned_rapport(foresporsel: RapportRequest):
+    rapportdata = _lag_validert_rapport(foresporsel)
     rapportdata.faglig_vurdering = generer_faglig_vurdering(rapportdata)
     try:
         pdf = (lag_rapport_pdf(rapportdata, grafer=foresporsel.grafer)
@@ -204,3 +211,32 @@ def last_ned_rapport(foresporsel: RapportRequest):
         media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="pipeselector-rapport.pdf"'},
     )
+
+
+@app.post("/api/calculations/report/mobile", response_class=Response,
+          responses={200: {"content": {"application/pdf": {}}}})
+def last_ned_mobilrapport(foresporsel: RapportRequest):
+    rapportdata = _lag_validert_rapport(foresporsel)
+    rapportdata.faglig_vurdering = generer_faglig_vurdering(rapportdata)
+    try:
+        pdf = lag_rapport_pdf(rapportdata, mobil=True)
+    except Exception:
+        logger.exception("Uventet feil under generering av mobilrapport")
+        raise HTTPException(status_code=500, detail="Kunne ikke lage mobilrapporten for beregningen.")
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="pipeselector-mobilrapport.pdf"'})
+
+
+@app.post("/api/calculations/report/docx", response_class=Response,
+          responses={200: {"content": {DOCX_MIME: {}}}})
+def last_ned_wordrapport(foresporsel: RapportRequest):
+    rapportdata = _lag_validert_rapport(foresporsel)
+    rapportdata.faglig_vurdering = generer_faglig_vurdering(rapportdata)
+    try:
+        docx = (lag_rapport_docx(rapportdata, grafer=foresporsel.grafer)
+                if foresporsel.grafer is not None else lag_rapport_docx(rapportdata))
+    except Exception:
+        logger.exception("Uventet feil under generering av Word-rapport")
+        raise HTTPException(status_code=500, detail="Kunne ikke lage Word-rapporten for beregningen.")
+    return Response(content=docx, media_type=DOCX_MIME,
+                    headers={"Content-Disposition": 'attachment; filename="pipeselector-rapport.docx"'})

@@ -171,7 +171,7 @@ function runtime(options = {}) {
       if (url === '/api/defaults') return response({standardverdier: defaults});
       if (url === '/api/pipe-catalog/options') return response({tilgjengelige_sdr: [11, 13.6, 17, 21]});
       if (url === '/api/calculations') return response(calculation(JSON.parse(config.body)));
-      if (url === '/api/calculations/report') return {ok: true, blob: async () => 'PDF bytes'};
+      if (url.startsWith('/api/calculations/report')) return {ok: true, blob: async () => 'Report bytes'};
       throw new Error('Unexpected URL: ' + url);
     },
   });
@@ -277,6 +277,42 @@ test('Report request forwards every exported image and the calculated project sn
   assert.deepEqual(JSON.parse(request.config.body),{...reportPayload,grafer:r.images});
   assert.equal(r.downloads.length,1);assert.deepEqual(r.revoked,['blob:report']);
   assert.equal(button.disabled,false);assert.match(status.textContent,/lastet ned/);
+});
+
+test('Mobile and Word downloads use their own endpoints and retain the calculated selection',async()=>{
+  for(const format of ['mobile','docx']) {
+    const r=runtime();await r.ready();await r.submit();
+    const payload={...JSON.parse(r.calculations()[0].config.body),valgte_ror:[{dn_od_mm:630,sdr:13.6}]};
+    const b=new r.Element('button'),status=new r.Element('span');
+    const label=r.document.createElement('strong');label.textContent='Valgt format';b.appendChild(label);
+    await r.context.lastNedRapport(payload,b,status,format);
+    const request=r.calls.find(call=>call.url==='/api/calculations/report/'+format);
+    assert.ok(request);assert.deepEqual(JSON.parse(request.config.body),format==='mobile'?payload:{...payload,grafer:r.images});
+    assert.equal(b.children[0],label);assert.equal(b.disabled,false);
+    assert.equal(r.get('beregn-knapp').disabled,false);
+    assert.match(status.textContent,format==='docx'?/Word-rapporten/:/Mobilrapporten/);
+  }
+});
+
+test('A failed Word download retains its controls and permits a retry',async()=>{
+  let failed=true;
+  const r=runtime({fetch:url=>url.endsWith('/report/docx')&&failed?response({detail:'Kunne ikke lage Word-rapporten.'},false):null});
+  await r.ready();const b=new r.Element('button'),status=new r.Element('span');b.textContent='Word';
+  await r.context.lastNedRapport({input:{},rangering:{},valgte_ror:[]},b,status,'docx');
+  assert.match(status.textContent,/Kunne ikke lage Word/);assert.equal(b.textContent,'Word');assert.equal(b.disabled,false);
+  failed=false;await r.context.lastNedRapport({input:{},rangering:{},valgte_ror:[]},b,status,'docx');
+  assert.equal(r.downloads.length,1);assert.match(status.textContent,/lastet ned/);
+});
+
+test('Mobile overview leads with the recommendation and retains all numbers in alternative cards',async()=>{
+  const r=runtime();await r.ready();await r.submit();
+  const result=r.get('resultat');
+  assert.equal(result.children[1].className,'anbefaling-kort');
+  assert.match(result.children[1].textContent,/DN 630/);
+  assert.equal(result.querySelectorAll('.alternativ-kort').length,3);
+  assert.equal(result.querySelector('.noekkeltall').children.length,3);
+  assert.match(result.querySelector('.alternativ-kortliste').textContent,/Trykk \/ tillatt/);
+  assert.match(result.querySelector('.alternativ-kortliste').textContent,/Betongballast/);
 });
 
 test('Repeated submit while calculating creates one request and preserves busy state',async()=>{

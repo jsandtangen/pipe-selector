@@ -42,12 +42,27 @@ async function lagAnalyseOmraade(payload, resultat) {
   else root.appendChild(grafElement('p', 'info analyse-tom', 'Ingen rør oppfyller alle kravene. Prisgrafen viser alle beregnede alternativer; se avviksårsakene for å vurdere prosjektgrunnlaget.'));
 
   const report = grafElement('section', 'rapport-panel analyse-rapport'); report.hidden = true;
+  report.id = 'rapport-eksport';
   report.setAttribute('aria-label', 'Last ned sammenligningen');
   const reportText = grafElement('div');
-  reportText.append(grafElement('h4', '', 'Rapport for utvalget'), grafElement('p', '', 'PDF med beregningsgrunnlag, alle valgte rør og grafene i analysen.'));
-  const download = grafElement('button', '', 'Last ned rapport'); download.type = 'button';
+  reportText.append(grafElement('p', 'overlinje', 'Dokumentasjon'), grafElement('h3', '', 'Ta resultatet videre'),
+    grafElement('p', '', 'Samme beregningsgrunnlag. Velg formatet du trenger.'));
+  const reportOptions = grafElement('div', 'rapport-formater');
+  const exportButtons = new Map();
+  for (const [key, title, description, format] of [
+    ['mobile', 'Mobilrapport', 'Tilpasset telefonen', 'PDF'],
+    ['pdf', 'Full rapport', 'Alle data og grafvisninger', 'PDF'],
+    ['docx', 'Redigerbar Word-rapport', 'For videre prosjektering', 'DOCX'],
+  ]) {
+    const b = grafElement('button', 'rapport-format'); b.type = 'button'; b.dataset.format = key;
+    b.setAttribute('aria-label', key === 'docx' ? 'Last ned redigerbar Word-rapport (.docx)' : `Last ned ${title.toLocaleLowerCase('nb-NO')} (.pdf)`);
+    const content = grafElement('span', 'rapport-format-tekst');
+    content.append(grafElement('strong', '', title), grafElement('span', '', description));
+    b.append(grafElement('span', 'formatmerke', format), content, grafElement('span', 'eksportpil', '↓'));
+    reportOptions.appendChild(b); exportButtons.set(key, b);
+  }
   const reportStatus = grafElement('span', 'rapport-status'); reportStatus.setAttribute('role', 'status');
-  report.append(reportText, download, reportStatus); root.appendChild(report);
+  report.append(reportText, reportOptions, reportStatus); resultArea.appendChild(report);
 
   const workspace = grafElement('div', 'analyse-arbeidsflate');
   const nav = grafElement('div', 'analyse-navigasjon');
@@ -60,6 +75,8 @@ async function lagAnalyseOmraade(payload, resultat) {
   const loading = grafElement('p', 'analyse-lastestatus info'); loading.hidden = true; loading.setAttribute('role', 'status');
   const retry = grafElement('button', 'grafknapp analyse-proev-igjen', 'Prøv igjen'); retry.type = 'button'; retry.hidden = true;
   nav.append(tabs, single); workspace.append(nav, loading, view, error, retry); root.appendChild(workspace);
+  const reportLink = grafElement('a', 'analyse-rapportlenke', 'Utvalget er klart · Last ned rapport ↓');
+  reportLink.href = '#rapport-eksport'; reportLink.hidden = true; root.appendChild(reportLink);
   const tabNames = [['pris','Pris'],['samlet','Sammenligning'],['enkel','Enkeltrør']];
   const tabButtons = new Map();
   const entries = new Map();
@@ -104,7 +121,7 @@ async function lagAnalyseOmraade(payload, resultat) {
     plot.disabled = plotting || !selected.length || !priceReady;
     count.textContent = selected.length ? `${selected.length} rør valgt` : 'Velg minst ett rør for å sammenligne.';
   }
-  function updateReport() { report.hidden = !(priceReady && comparisonReady); }
+  function updateReport() { report.hidden = !(priceReady && comparisonReady); reportLink.hidden = report.hidden; }
   function setLoading(message) {
     loading.textContent = message || ''; loading.hidden = !message;
     view.setAttribute('aria-busy', String(Boolean(message)));
@@ -213,7 +230,19 @@ async function lagAnalyseOmraade(payload, resultat) {
     finally {plotting=false;fieldset.disabled=false;plot.textContent='Plott valgte rør';setLoading('');updateSelection();}
   }
   form.addEventListener('submit',plotSelection);
-  download.addEventListener('click',()=>lastNedRapport({input:resultat.input,rangering:resultat.rangering,valgte_ror:plottedSelection},download,reportStatus));
+  exportButtons.forEach((b, format) => b.addEventListener('click', async () => {
+    if (b.disabled) return;
+    exportButtons.forEach(button => {button.disabled = true;});
+    fieldset.disabled = true; workspace.inert = true; plot.disabled = true;
+    report.setAttribute('aria-busy', 'true');
+    try {
+      await lastNedRapport({input:resultat.input,rangering:resultat.rangering,valgte_ror:plottedSelection},b,reportStatus,format);
+    } finally {
+      exportButtons.forEach(button => {button.disabled = false;});
+      fieldset.disabled = false; workspace.inert = false;
+      report.setAttribute('aria-busy', 'false'); updateSelection();
+    }
+  }));
   retry.addEventListener('click', async () => {
     if (!retryAction || retry.disabled) return;
     const action=retryAction;retry.disabled=true;

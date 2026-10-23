@@ -30,9 +30,9 @@ function visResultat(data) {
 
   const header = resultatElement('div', 'resultat-topp');
   const title = resultatElement('div');
-  const heading = resultatElement('h2', '', 'Beregningsresultat');
+  const heading = resultatElement('h2', '', 'Rørvalg');
   heading.id = 'resultat-tittel'; heading.tabIndex = -1;
-  title.append(resultatElement('p', 'overlinje', '02 / Vurdering'), heading);
+  title.append(resultatElement('p', 'overlinje', 'Beslutningsoversikt'), heading);
   const links = resultatElement('nav', 'resultat-lenker');
   links.setAttribute('aria-label', 'I beregningsresultatet');
   const analysisLink = resultatElement('a', '', 'Til analyse ↓'); analysisLink.href = '#analyse-tittel';
@@ -41,7 +41,9 @@ function visResultat(data) {
     const tableLink = resultatElement('a', '', 'Alle godkjente ↓'); tableLink.href = '#godkjente-tittel';
     links.appendChild(tableLink);
   }
-  header.append(title, links); container.appendChild(header);
+  const context = resultatElement('p', 'resultat-kontekst', `${formatGrunnlag(input.qdim_l_s)} l/s  ·  ${formatGrunnlag(input.lengde_m)} m`);
+  title.appendChild(context);
+  header.appendChild(title); container.appendChild(header);
 
   const snapshot = resultatElement('dl', 'resultat-grunnlag');
   for (const [label, value] of [
@@ -52,7 +54,6 @@ function visResultat(data) {
     const item = resultatElement('div');
     item.append(resultatElement('dt', '', label), resultatElement('dd', '', value)); snapshot.appendChild(item);
   }
-  container.appendChild(snapshot);
 
   const summary = resultatElement('p', 'resultat-sammendrag');
   for (const [count, label, klasse] of [
@@ -63,10 +64,9 @@ function visResultat(data) {
     const item = resultatElement('span', klasse);
     item.append(resultatElement('strong', '', String(count)), document.createTextNode(` ${label}`)); summary.appendChild(item);
   }
-  container.appendChild(summary);
 
   if (resultat.anbefalt) {
-    container.appendChild(lagAnbefaling(resultat.anbefalt, resultat.anbefalingsbegrunnelse, input));
+    container.appendChild(lagAnbefaling(resultat.anbefalt, resultat.anbefalingsbegrunnelse, input, resultat.rangering));
   } else {
     const empty = resultatElement('div', 'ingen-godkjente');
     empty.append(
@@ -76,6 +76,11 @@ function visResultat(data) {
     );
     container.appendChild(empty);
   }
+
+  container.append(summary, links);
+  const basis = resultatElement('details', 'rapportgrunnlag');
+  basis.append(resultatElement('summary', '', 'Beregningsgrunnlag'), snapshot);
+  container.appendChild(basis);
 
   if (resultat.godkjente.length) container.appendChild(lagGodkjentTabell(resultat));
   if (resultat.underkjente.length) {
@@ -95,19 +100,22 @@ function visResultat(data) {
   }
 }
 
-function lagAnbefaling(pipe, rationale, input) {
+function lagAnbefaling(pipe, rationale, input, ranking) {
   const card = resultatElement('article', 'anbefaling-kort');
   card.setAttribute('aria-labelledby', 'anbefalt-tittel');
   const top = resultatElement('div', 'anbefaling-topp');
   const identity = resultatElement('div');
-  const heading = resultatElement('h3', '', `DN${formatTall(pipe.dn_od_mm, 0)} `);
+  const heading = resultatElement('h3', '', `DN ${formatTall(pipe.dn_od_mm, 0)} `);
   heading.id = 'anbefalt-tittel'; heading.appendChild(resultatElement('span', '', pipe.sdr_navn));
-  identity.append(resultatElement('p', 'overlinje', 'Anbefalt alternativ'), heading, resultatElement('span', 'statusmerke', '✓ Alle krav oppfylt'));
+  identity.append(resultatElement('p', 'overlinje', 'Anbefalt rør'), heading,
+    resultatElement('span', 'statusmerke', pipe.godkjent === false ? 'Se avvik i kravkontrollen' : '✓ Alle 6 krav oppfylt'));
+  const ring = resultatElement('div', 'rortverrsnitt'); ring.setAttribute('aria-hidden', 'true');
+  ring.appendChild(resultatElement('span'));
   const cost = resultatElement('div', 'anbefalt-pris');
   const price = resultatElement('div', 'prislinje');
   price.append(resultatElement('span', 'verdi', formatTall(pipe.pris_mnok)), resultatElement('span', 'enhet', 'MNOK'));
   cost.append(resultatElement('span', 'navn', 'Beregnet kostnad'), price);
-  top.append(identity, cost); card.append(top, resultatElement('p', 'begrunnelse', rationale));
+  top.append(identity, ring); card.append(top, cost);
 
   const metrics = resultatElement('div', 'noekkeltall');
   for (const [label, value, unit, requirement] of [
@@ -120,6 +128,17 @@ function lagAnbefaling(pipe, rationale, input) {
     item.append(resultatElement('div', 'navn', label), number, resultatElement('div', 'kravtekst', requirement)); metrics.appendChild(item);
   }
   card.appendChild(metrics);
+
+  const reasoning = resultatElement('details', 'anbefaling-begrunnelse');
+  const strategyLabels = {
+    billigste_godkjent: 'Laveste kostnad blant godkjente rør',
+    best_hydraulisk: 'Prioriterte hydrauliske marginer',
+    balansert: 'Balansert mellom kostnad og hydraulikk',
+    egendefinert_vekting: 'Prosjektets rangeringsvekter',
+  };
+  reasoning.append(resultatElement('summary', '', strategyLabels[ranking?.strategi] || 'Hvorfor dette røret?'),
+    resultatElement('p', 'begrunnelse', rationale));
+  card.appendChild(reasoning);
 
   const details = resultatElement('details', 'anbefaling-detaljer');
   details.appendChild(resultatElement('summary', '', 'Tekniske detaljer og ballast'));
@@ -162,7 +181,7 @@ function lagGodkjentTabell(resultat) {
   const header = resultatElement('div', 'kort-hode');
   const title = resultatElement('h3', '', 'Godkjente alternativer'); title.id = 'godkjente-tittel'; title.tabIndex = -1;
   header.append(title, resultatElement('span', 'antallmerke', String(resultat.godkjente.length))); card.appendChild(header);
-  const help = resultatElement('p', 'info tabell-hjelp', 'Alle rørene nedenfor oppfyller kravene. Anbefalingen er markert. Tabellen kan rulles sidelengs.');
+  const help = resultatElement('p', 'info tabell-hjelp', 'Alle oppfyller kravene. Søk eller sorter for å se forskjellene.');
   help.id = 'tabell-hjelp'; card.appendChild(help);
 
   const tools = resultatElement('div', 'tabellverktoy');
@@ -197,6 +216,8 @@ function lagGodkjentTabell(resultat) {
   const scroll = resultatElement('div', 'tabell-omraade'); scroll.tabIndex = 0;
   scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-labelledby', title.id); scroll.setAttribute('aria-describedby', help.id);
   scroll.appendChild(table); card.appendChild(scroll);
+  const mobileCards = resultatElement('div', 'alternativ-kortliste');
+  mobileCards.setAttribute('aria-label', 'Godkjente alternativer som kort'); card.appendChild(mobileCards);
   const count = resultatElement('p', 'info tabell-antall'); count.setAttribute('role', 'status'); card.appendChild(count);
 
   function render() {
@@ -206,6 +227,7 @@ function lagGodkjentTabell(resultat) {
     const descending = key === 'vannhastighet_m_s' || key === 'skjaerspenning_pa';
     filtered.sort((a, b) => descending ? b[key] - a[key] : a[key] - b[key]);
     body.replaceChildren();
+    mobileCards.replaceChildren();
     for (const pipe of filtered) {
       const recommended = resultat.anbefalt && pipe.dn_od_mm === resultat.anbefalt.dn_od_mm && pipe.sdr === resultat.anbefalt.sdr;
       const row = resultatElement('tr', recommended ? 'anbefalt-rad' : '');
@@ -216,10 +238,41 @@ function lagGodkjentTabell(resultat) {
         formatTall(pipe.skjaerspenning_pa, 3), `${formatTall(pipe.trykk_fra_totalt_tap_bar)} / ${formatTall(pipe.tillatt_trykk_bar)}`, formatTall(pipe.pris_mnok),
       ]) row.appendChild(resultatElement('td', '', value));
       body.appendChild(row);
+
+      const tile = resultatElement('article', `alternativ-kort${recommended ? ' er-anbefalt' : ''}`);
+      const tileHeader = resultatElement('div', 'alternativ-korthode');
+      const tileName = resultatElement('h4', '', rorNavn(pipe));
+      const tilePrice = resultatElement('p', 'alternativ-pris', formatTall(pipe.pris_mnok));
+      tilePrice.appendChild(resultatElement('span', '', ' MNOK'));
+      tileHeader.append(tileName, tilePrice); tile.appendChild(tileHeader);
+      if (recommended) tile.appendChild(resultatElement('span', 'radmerke', 'Anbefalt'));
+      const values = resultatElement('dl', 'alternativ-verdier');
+      for (const [label, value, unit] of [
+        ['Hastighet', formatTall(pipe.vannhastighet_m_s, 3), 'm/s'],
+        ['Skjærspenning', formatTall(pipe.skjaerspenning_pa, 3), 'Pa'],
+        ['Totalt tap', formatTall(pipe.totalt_tap_m), 'm'],
+      ]) {
+        const item = resultatElement('div');
+        const number = resultatElement('dd', '', value); number.appendChild(resultatElement('span', '', ` ${unit}`));
+        item.append(resultatElement('dt', '', label), number); values.appendChild(item);
+      }
+      tile.appendChild(values);
+      const more = resultatElement('details', 'alternativ-detaljer');
+      more.appendChild(resultatElement('summary', '', 'Diameter, trykk og ballast'));
+      const specification = resultatElement('dl');
+      for (const [name, value] of [
+        ['Indre diameter', `${formatTall(pipe.indre_diameter_mm, 1)} mm`],
+        ['Trykk / tillatt', `${formatTall(pipe.trykk_fra_totalt_tap_bar)} / ${formatTall(pipe.tillatt_trykk_bar)} bar`],
+        ['Betongballast', `${formatTall(pipe.vekt_lodd_kg_m)} kg/m`],
+      ]) {
+        const pair = resultatElement('div'); pair.append(resultatElement('dt', '', name), resultatElement('dd', '', value)); specification.appendChild(pair);
+      }
+      more.appendChild(specification); tile.appendChild(more); mobileCards.appendChild(tile);
     }
     if (!filtered.length) {
       const row = resultatElement('tr'); const cell = resultatElement('td', 'tabell-tom', 'Ingen rør samsvarer med søket. Prøv et DN- eller SDR-nummer.');
       cell.colSpan = 7; row.appendChild(cell); body.appendChild(row);
+      mobileCards.appendChild(resultatElement('p', 'tabell-tom', 'Ingen rør samsvarer med søket.'));
     }
     count.textContent = `Viser ${filtered.length} av ${resultat.godkjente.length} godkjente rør`;
   }

@@ -1,0 +1,131 @@
+/* Decision first. Shared language with the mobile PDF and editable Word report. */
+#resultat { --rapport-blekk: #203f39; --rapport-dempet: #65796d; }
+.resultat-topp { margin-bottom: 22px; }
+.resultat-topp h2 { font-size: 33px; font-weight: 500; letter-spacing: -1.1px; }
+.resultat-kontekst { font-size: 12px; margin-top: 8px; color: var(--rapport-dempet); }
+.anbefaling-kort { padding: 29px 30px 19px; border: 1px solid #d5e2d7; border-radius: 15px; box-shadow: 0 4px 16px #244d3f03; }
+.anbefaling-kort::before { display: none; }
+.anbefaling-topp { gap: 20px; align-items: center; }
+.anbefaling-kort .overlinje { color: var(--rapport-dempet); font-weight: 500; font-size: 10px; letter-spacing: 1.2px; margin-bottom: 12px; }
+.anbefaling-kort h3 { font-size: 42px; font-weight: 600; letter-spacing: -1.5px; }
+.anbefaling-kort h3 span { display: inline-block; vertical-align: middle; padding: 4px 8px; border: 1px solid #d9e4db; border-radius: 5px; margin-left: 7px; color: var(--rapport-dempet); font-size: 14px; font-weight: 450; letter-spacing: 0; }
+.statusmerke { padding: 0; margin-top: 12px; border: 0; background: none; font-size: 11px; gap: 5px; }
+.rortverrsnitt { position: relative; width: 77px; height: 77px; margin: 3px 7px 0 0; flex-shrink: 0; border: 1px solid #cfdfd1; border-radius: 50%; background: #f1f6f1; }
+.rortverrsnitt > span { position: absolute; inset: 11px; border: 1.5px solid #83ac98; border-radius: 50%; }
+.rortverrsnitt::before, .rortverrsnitt::after { content: ''; position: absolute; background: #d4e2d6; }
+.rortverrsnitt::before { width: calc(100% + 18px); height: 1px; left: -9px; top: 50%; }
+.rortverrsnitt::after { height: calc(100% + 18px); width: 1px; top: -9px; left: 50%; }
+.anbefalt-pris { text-align: left; margin-top: 26px; }
+.anbefalt-pris .navn { font-size: 11px; margin-bottom: 4px; }
+.anbefalt-pris .verdi { font-size: 34px; font-weight: 550; letter-spacing: -1px; }
+.anbefalt-pris .enhet { margin-left: 7px; font-size: 12px; }
+.noekkeltall { background: transparent; border: 0; border-top: 1px solid #dfe7df; border-radius: 0; margin-top: 22px; padding-top: 20px; overflow: visible; }
+.noekkeltall > div { display: block; padding: 0 12px; border: 0; }
+.noekkeltall > div:first-child { padding-left: 0; }
+.noekkeltall > div:last-child { padding-right: 0; }
+.noekkeltall .navn { color: var(--rapport-dempet); font-size: 12px; }
+.noekkeltall .verdi { color: var(--rapport-blekk); font-size: 29px; font-weight: 600; letter-spacing: -.9px; margin-top: 6px; }
+.noekkeltall .enhet { color: var(--rapport-dempet); font-size: 11px; }
+.noekkeltall .kravtekst { color: var(--rapport-dempet); font-size: 11px; margin-top: 4px; }
+.anbefaling-begrunnelse { border-top: 1px solid #e5ece4; margin-top: 23px; }
+.anbefaling-begrunnelse summary { color: var(--blaa); font-size: 12px; font-weight: 450; padding: 16px 0 5px; }
+.anbefaling-begrunnelse .begrunnelse { margin-top: 11px; margin-bottom: 8px; font-size: 12px; }
+.anbefaling-detaljer { margin-top: 2px; }
+.anbefaling-detaljer summary { min-height: 40px; display: list-item; padding-top: 11px; font-size: 12px; }
+.resultat-sammendrag { margin: 18px 2px 12px; font-size: 11px; }
+.resultat-lenker { margin: 0 2px 12px; gap: 21px; font-size: 12px; }
+.resultat-lenker a { display: inline-flex; align-items: center; min-height: 35px; text-decoration: none; }
+.resultat-lenker a:hover { text-decoration: underline; }
+.rapportgrunnlag { border-block: 1px solid var(--grense); }
+.rapportgrunnlag > summary { color: var(--tekst-svak); font-size: 12px; font-weight: 450; padding-block: 13px; }
+.rapportgrunnlag .resultat-grunnlag { margin: 0; padding: 4px 0 17px 14px; border: 0; }
+.alternativ-kortliste { display: none; }
+.analyse-rapport.rapport-panel { display: block; padding: 27px; margin: 34px 0 0; border: 1px solid #d4dfd3; background: #fafcf8; border-radius: 13px; }
+.rapport-panel h3 { margin: 0 0 8px; font-size: 24px; font-weight: 500; letter-spacing: -.6px; }
+.rapport-panel .overlinje { font-size: 9px; margin-bottom: 9px; }
+.rapport-panel p:not(.overlinje) { font-size: 12px; line-height: 1.6; }
+.rapport-formater { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 21px; }
+.rapport-panel .rapport-format { display: flex; align-items: start; flex-direction: column; gap: 14px; width: 100%; padding: 17px; min-height: 152px; background: white; border: 1px solid #d4dfd3; border-radius: 8px; color: var(--tekst); text-align: left; position: relative; }
+.rapport-panel .rapport-format:hover { background: #f2f7ef; border-color: #91b19c; box-shadow: 0 3px 10px #244d3f06; }
+.rapport-panel .rapport-format:disabled { color: var(--tekst-svak); background: #f2f5ef; cursor: wait; }
+.formatmerke { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; min-height: 25px; padding: 4px 6px; border: 1px solid #d4e0d4; border-radius: 4px; color: #42715b; font-size: 9px; font-weight: 600; letter-spacing: .5px; }
+.rapport-format-tekst { display: flex; flex-direction: column; gap: 5px; }
+.rapport-format-tekst strong { font-size: 13px; font-weight: 550; line-height: 1.35; }
+.rapport-format-tekst > span { color: var(--tekst-svak); font-size: 10px; font-weight: 400; line-height: 1.5; }
+.eksportpil { position: absolute; top: 17px; right: 16px; color: #718c78; font-size: 20px; font-weight: 400; }
+.rapport-status { display: block; margin-top: 15px; line-height: 1.7; }
+.analyse-rapportlenke { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 12px; text-decoration: none; }
+.analyse-rapportlenke:hover { text-decoration: underline; }
+#rapport-eksport { scroll-margin-top: 22px; }
+@media (max-width: 1200px) {
+  .rapport-formater { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .rapport-panel .rapport-format { flex-direction: row; align-items: center; min-height: 77px; padding: 14px; gap: 14px; }
+  .eksportpil { position: static; margin-left: auto; }
+  .rapport-format-tekst strong { font-size: 13px; }
+  .rapport-format-tekst > span { font-size: 11px; }
+}
+@media (max-width: 600px) {
+  .resultat-topp { margin-bottom: 20px; }
+  .resultat-topp h2 { font-size: 29px; }
+  .resultat-topp .overlinje { font-size: 9px; letter-spacing: 1.3px; }
+  .resultat-kontekst { font-size: 12px; }
+  .anbefaling-kort { padding: 23px 20px 15px; border-radius: 13px; }
+  .anbefaling-topp { flex-wrap: nowrap; gap: 12px; }
+  .anbefaling-kort h3 { font-size: 35px; letter-spacing: -1.2px; }
+  .anbefaling-kort h3 span { display: block; width: fit-content; padding: 0; border: 0; margin: 7px 0 0; font-size: 16px; }
+  .rortverrsnitt { width: 61px; height: 61px; margin-right: 5px; }
+  .rortverrsnitt > span { inset: 9px; }
+  .statusmerke { font-size: 11px; margin-top: 12px; }
+  .anbefalt-pris { margin-top: 24px; }
+  .anbefalt-pris .verdi { font-size: 33px; }
+  .noekkeltall { grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 23px; padding-top: 17px; gap: 8px; }
+  .noekkeltall > div { display: block; padding: 0; border: 0; }
+  .noekkeltall .navn { font-size: 10px; }
+  .noekkeltall .verdi { margin-top: 7px; font-size: 22px; letter-spacing: -.7px; line-height: 1.2; }
+  .noekkeltall .enhet { display: block; margin-top: 5px; font-size: 10px; }
+  .noekkeltall .kravtekst { font-size: 10px; margin-top: 6px; }
+  .anbefaling-begrunnelse { margin-top: 19px; }
+  .anbefaling-begrunnelse summary { font-size: 11px; padding: 15px 0 3px; }
+  .anbefaling-detaljer summary { font-size: 11px; min-height: 44px; padding: 12px 0 5px; }
+  .resultat-sammendrag { margin-top: 17px; gap: 8px 14px; font-size: 10px; }
+  .resultat-lenker { margin-bottom: 8px; gap: 24px; }
+  .resultat-lenker a { min-height: 44px; font-size: 12px; }
+  .kort { margin-top: 30px; }
+  .kort .tabell-omraade { display: none; }
+  .alternativ-kortliste { display: grid; gap: 12px; }
+  .alternativ-kort { background: #fff; border: 1px solid #d9e3d8; border-radius: 10px; padding: 19px 17px 8px; }
+  .alternativ-kort.er-anbefalt { border-color: #92b5a0; background: #f9fcf6; }
+  .alternativ-korthode { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .alternativ-korthode h4 { margin: 0; font-size: 14px; font-weight: 550; letter-spacing: -.2px; }
+  .alternativ-pris { margin: 0; color: var(--rapport-blekk); font-size: 20px; font-weight: 500; letter-spacing: -.5px; white-space: nowrap; }
+  .alternativ-pris span { display: block; font-size: 9px; text-align: right; color: var(--rapport-dempet); font-weight: 400; letter-spacing: 0; }
+  .alternativ-kort .radmerke { margin-top: 5px; font-size: 10px; }
+  .alternativ-verdier { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 15px 0 12px; }
+  .alternativ-verdier dt { color: var(--rapport-dempet); font-size: 10px; }
+  .alternativ-verdier dd { margin: 5px 0 0; color: var(--rapport-blekk); font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.4px; }
+  .alternativ-verdier dd span { display: block; color: var(--rapport-dempet); font-size: 10px; margin-top: 1px; letter-spacing: 0; }
+  .alternativ-detaljer { border-top: 1px solid #e1e8dc; }
+  .alternativ-detaljer summary { color: var(--rapport-dempet); font-size: 10px; font-weight: 400; min-height: 44px; padding-block: 13px; }
+  .alternativ-detaljer dl { margin: 0 0 11px; }
+  .alternativ-detaljer dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 15px; padding-block: 4px; font-size: 11px; }
+  .alternativ-detaljer dt { color: var(--rapport-dempet); }
+  .alternativ-detaljer dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+  .analyse-rapport.rapport-panel { padding: 23px 18px; margin-top: 30px; border-radius: 11px; }
+  .rapport-panel h3 { font-size: 23px; }
+  .rapport-panel p:not(.overlinje) { font-size: 12px; }
+  .rapport-panel .rapport-format { min-height: 82px; padding: 15px 12px; gap: 12px; }
+  .rapport-format-tekst strong { font-size: 13px; }
+  .formatmerke { min-width: 35px; font-size: 8px; }
+}
+@media (max-width: 360px) {
+  .anbefaling-kort { padding-inline: 17px; }
+  .noekkeltall { gap: 6px; }
+  .noekkeltall .verdi { font-size: 20px; }
+  .noekkeltall .navn, .noekkeltall .kravtekst { font-size: 9px; }
+  .rortverrsnitt { width: 53px; height: 53px; }
+  .alternativ-verdier dd { font-size: 17px; }
+}
+@media print {
+  .anbefaling-begrunnelse, .rapport-formater { display: none; }
+  .rortverrsnitt { print-color-adjust: exact; }
+}

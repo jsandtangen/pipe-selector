@@ -121,6 +121,18 @@ test('Manual positions survive clamping, resize, hide/show and restore; threshol
   const exported=r.context.eksportVisning(g);assert.equal(exported.layout.annotations[0].text,'H max = 70 m');assert.ok(Math.abs(exported.layout.annotations.find(a=>a.showarrow).ax-raw)<1e-8);
 });
 
+test('Narrowing the viewport updates the actual plot width and preserves user zoom',async()=>{
+  const r=runtime(900),area=r.area();
+  const g=await r.context.tegnInteraktivGraf(spec(1),area,{input:{},valgte_ror:[1]});
+  await r.Plotly.relayout(g,{'xaxis.range':[150,350]});await ready(g);
+  r.setWidth(292);await g._pipeResize();
+  assert.equal(g.layout.width,292);
+  assert.deepEqual(plain(g.layout.xaxis.range),[150,350]);
+  r.setWidth(1100);await g._pipeResize();
+  assert.equal(g.layout.width,1100);
+  assert.deepEqual(plain(g.layout.xaxis.range),[150,350]);
+});
+
 test('Price reference is keyboard pinnable and its inspector uses Q/H rather than scatter axes',async()=>{
   const r=runtime(),area=r.area();const g=await r.context.tegnInteraktivGraf(spec(2,'pris'),area,{input:{qdim_l_s:300},valgte_ror:[]});
   await area.querySelectorAll('.analyse-rorvalg')[0].events.click();
@@ -183,6 +195,20 @@ test('Recommendation is preselected but plotting and report generation remain ex
   assert.equal(w.area.querySelector('.grafvalg-handlinger').querySelector('span').textContent,'1 rør valgt');
   await w.area.querySelector('form').events.submit({preventDefault(){}});
   assert.equal(w.area.querySelector('.analyse-rapport').hidden,false);
+});
+
+test('Completed comparison offers mobile PDF, full PDF and Word in that order',async()=>{
+  const r=runtime(),w=workspace(r,1);w.result.anbefalt=w.result.godkjente[0];
+  const calls=[];r.context.lastNedRapport=async(...args)=>{calls.push(args);};
+  await r.context.lagAnalyseOmraade(w.payload,w.result);
+  await w.area.querySelector('form').events.submit({preventDefault(){}});
+  const buttons=w.area.querySelectorAll('.rapport-format');
+  assert.deepEqual(buttons.map(b=>b.dataset.format),['mobile','pdf','docx']);
+  assert.equal(w.area.querySelector('.analyse-rapportlenke').hidden,false);
+  for(const b of buttons)await b.events.click();
+  assert.deepEqual(calls.map(args=>args[3]),['mobile','pdf','docx']);
+  assert.equal(w.area.querySelector('.analyse-arbeidsflate').inert,false);
+  assert.equal(buttons.every(b=>!b.disabled),true);
 });
 
 test('Changing a plotted selection clears stale summary, curves and report availability',async()=>{

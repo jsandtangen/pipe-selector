@@ -29,6 +29,7 @@ const STRATEGI_HJELP = {
 let standardverdier = {};
 let grunnlagKlart = false;
 let beregner = false;
+let eksportererRapport = false;
 let sistBeregnetPayload = null;
 
 async function lesApiSvar(response) {
@@ -217,7 +218,7 @@ function validerProsjekt() {
 
 async function beregnProsjekt(event) {
   event.preventDefault();
-  if (!grunnlagKlart || beregner) return;
+  if (!grunnlagKlart || beregner || eksportererRapport) return;
   skjulFeil();
   if (!validerProsjekt()) return;
   const payload = {input: byggInput(), rangering: byggRangering()};
@@ -226,12 +227,14 @@ async function beregnProsjekt(event) {
   document.getElementById('beregn-status').textContent = 'Vurderer røralternativer mot prosjektets krav …';
   document.getElementById('beregning-laster').hidden = false;
   document.getElementById('resultat').setAttribute('aria-busy', 'true');
+  document.getElementById('resultat').inert = true;
   document.querySelector('#utdatert button').disabled = true;
   try {
     const data = await fetch(`${API}/api/calculations`, {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
     }).then(lesApiSvar);
     rensGrafer(document.getElementById('resultat'));
+    document.getElementById('resultat').inert = false;
     visResultat(data);
     sistBeregnetPayload = payload;
     document.getElementById('tomtilstand').hidden = true;
@@ -249,27 +252,48 @@ async function beregnProsjekt(event) {
     beregner = false; knapp.disabled = false;
     document.getElementById('beregning-laster').hidden = true;
     document.getElementById('resultat').setAttribute('aria-busy', 'false');
+    document.getElementById('resultat').inert = false;
     document.querySelector('#utdatert button').disabled = false;
     oppdaterEndringer();
   }
 }
 
-async function lastNedRapport(payload, knapp, status) {
+async function lastNedRapport(payload, knapp, status, format = 'pdf') {
+  if (eksportererRapport) return;
+  if (beregner) { status.textContent = 'Vent til beregningen er ferdig før du laster ned rapporten.'; return; }
+  const formater = {
+    pdf: {endpoint: '/api/calculations/report', navn: 'pipeselector-rapport.pdf', melding: 'PDF-rapporten er lastet ned.'},
+    mobile: {endpoint: '/api/calculations/report/mobile', navn: 'pipeselector-mobilrapport.pdf', melding: 'Mobilrapporten er lastet ned.'},
+    docx: {endpoint: '/api/calculations/report/docx', navn: 'pipeselector-rapport.docx', melding: 'Den redigerbare Word-rapporten er lastet ned.'},
+  };
+  const valg = formater[format] || formater.pdf;
+  const innhold = Array.from(knapp.childNodes || knapp.children || []);
+  const opprinneligTekst = knapp.textContent || 'Last ned rapport';
+  eksportererRapport = true;
+  const beregnKnapp = document.getElementById('beregn-knapp');
+  beregnKnapp.disabled = true;
+  document.querySelector('#utdatert button').disabled = true;
   knapp.disabled = true; knapp.textContent = 'Lager rapport …';
   status.className = 'rapport-status info'; status.textContent = 'Klargjør grafer og beregningsgrunnlag …';
   try {
-    const grafer = await eksporterGrafer();
-    const resp = await fetch(`${API}/api/calculations/report`, {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...payload, grafer}),
+    // Mobilrapporten tegner smale figurer fra serverens samme kurvedata.
+    const body = format === 'mobile' ? payload : {...payload, grafer: await eksporterGrafer()};
+    const resp = await fetch(`${API}${valg.endpoint}`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
     });
     if (!resp.ok) await lesApiSvar(resp);
     const url = URL.createObjectURL(await resp.blob());
-    const link = document.createElement('a'); link.href = url; link.download = 'pipeselector-rapport.pdf';
+    const link = document.createElement('a'); link.href = url; link.download = valg.navn;
     document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = 'PDF-rapporten er lastet ned.';
+    status.textContent = valg.melding;
   } catch (feil) { status.className = 'rapport-status feilmelding'; status.textContent = `Rapporten kunne ikke lastes ned. ${feil.message} Prøv igjen.`; }
-  finally { knapp.disabled = false; knapp.textContent = 'Last ned rapport'; }
+  finally {
+    eksportererRapport = false; knapp.disabled = false;
+    if (innhold.length) knapp.replaceChildren(...innhold); else knapp.textContent = opprinneligTekst;
+    beregnKnapp.disabled = !grunnlagKlart || beregner;
+    document.querySelector('#utdatert button').disabled = beregner;
+  }
 }
 
 document.getElementById('skjema').addEventListener('submit', beregnProsjekt);

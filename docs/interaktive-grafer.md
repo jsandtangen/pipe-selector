@@ -90,10 +90,11 @@ kan gjenopprettes når det er plass igjen. Tilbakestilling av zoom og
 boksplassering er separate handlinger. Mange samtidig festede bokser kan
 fortsatt overlappe i små grafer; automatisk plassering er bevisst enkel.
 
-## SVG og PDF
+## SVG og rapporteksport
 
-Rapportknappen vises etter vellykket «Plott valgte rør», før
-analyseområdet. Endres rørutvalget, kreves ny plotting før rapporten blir
+Rapportvalgene vises etter vellykket «Plott valgte rør», nederst i
+resultatvisningen. En lenke i analyseområdet leder til nedlasting av mobil-PDF,
+full PDF eller redigerbar Word. Endres rørutvalget, kreves ny plotting før rapporten blir
 tilgjengelig igjen.
 
 Eksport bygger på samme spesifikasjoner og tilstand som arbeidsområdet.
@@ -109,11 +110,12 @@ HTML-inspektør eksporteres ikke; bildene får en egen kompakt rørlegend.
 Kravetiketter og festede bokser beholdes. Det levende grafoppsettet skal
 ikke endres av eksport.
 
-SVG gir separat vektoreksport. PDF bruker PNG med dobbel pikseloppløsning
+SVG gir separat vektoreksport. Full PDF og Word bruker PNG med dobbel pikseloppløsning
 fra `Plotly.toImage`. API-et validerer bildeformat, størrelse og at graf-ID-ene
-stemmer nøyaktig med valgt rørutvalg. `rapport_pdf.py` bygger bildene direkte
-inn i ReportLab-rapporten uten å tegne dem på nytt med et annet standardoppsett.
-API-klienter uten innsendte bilder får fortsatt de eldre rapportgrafene.
+stemmer nøyaktig med valgt rørutvalg. Rapportbyggerne setter bildene direkte
+inn i dokumentene. Mobil-PDF bruker et smalt standardoppsett tegnet fra de
+samme opprinnelige kurvedataene. API-klienter uten innsendte bilder får også
+standardgrafer. Se [rapportdokumentasjonen](rapporter.md).
 
 Rapporten beholder beregningsgrunnlag, kravkontroll, resultattabeller,
 supplerende sammenligningsdiagrammer og en egen tabell med alle opprinnelige
@@ -138,9 +140,8 @@ JavaScript-testene bruker en Plotly-testdobbel for kontroller og tilstand.
 De verifiserer applikasjonens egen logikk, men dokumenterer ikke faktisk
 nettleserrendering, pikselplassering eller Plotlys draoperasjoner.
 
-I implementeringsmiljøet kunne den offisielle Windows Computer Use-klienten
-finne Chrome-vinduet med PipeSelector. Skjermbildeinnhenting ble deretter
-stoppet fordi klienten ikke kunne verifisere nettleserens gjeldende URL med
-tilstrekkelig sikkerhet. Derfor foreligger ingen ny skjermbildebasert eller
-manuell pointer-/touch-verifikasjon fra denne økten. Direkte visuell QA må
-utføres i en tilgjengelig nettleser.
+Headless Chrome er brukt til separat visuell kontroll av den lokale appen
+ved 320, 390, 430 og 1440 piksler, inkludert beregning, plotting og eksportvalg.
+En faktisk breddefeil ved innsnevring av plottet ble rettet ved å oppdatere
+Plotlys bredde fra den tilgjengelige flaten, samtidig som brukerens zoom beholdes.
+Manuell pointer-/touch-verifikasjon og skjermleserkontroll er ikke utført.

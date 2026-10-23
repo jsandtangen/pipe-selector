@@ -8,13 +8,14 @@ Ingen byggesteg, eksterne fonter eller nye avhengigheter er nødvendige.
 
 - `static/index.html`: appskall, prosjektfelt, tomtilstand og metodedialog.
 - `static/app.js`: innlasting av katalog og standardverdier, skjematilstand,
-  validering, beregningsforespørsler og PDF-nedlasting.
+  validering, beregningsforespørsler og nedlasting i tre rapportformater.
 - `static/results.js`: anbefaling, prosjektøyeblikk, kravgrenser, tekniske
   detaljer, søk og sortering av godkjente rør, og alle avviksårsaker.
 - `static/analysis.js`: rørutvalg, faner, behovsstyrt grafoppretting og retry.
 - `static/graphs.js`: grafpresentasjon, inspeksjon, zoom, tekstbokser og eksport.
 - `static/styles.css`: designvariabler, appoppsett, skjema og resultater.
 - `static/charts.css`: analyseområdet, grafverktøy, inspektør og utvidet visning.
+- `static/report.css`: beslutningsoversikt, mobilkort og rapportvalg.
 
 Rekkefølgen på `defer`-skriptene i appskallet er bevisst. Felles
 presentasjonsfunksjoner deles gjennom eksplisitte toppnivåfunksjoner;
@@ -30,7 +31,7 @@ beregninger og rangering ligger fortsatt på serveren.
    som utdaterte. En mislykket ny beregning beholder tidligere resultater.
 3. Anbefalt rør er forhåndsvalgt i analyseutvalget. Brukeren velger eventuelle
    flere rør og trykker «Plott valgte rør». Dette åpner sammenligningsgrafen
-   og gjør PDF-rapporten tilgjengelig.
+   og gjør mobil-PDF, full PDF og redigerbar Word tilgjengelig.
 4. Endret utvalg fjerner den tidligere sammenligningen og låser rapporten
    frem til utvalget er plottet på nytt. Alle valgte enkeltrør inngår i
    eksporten, også grafer som ikke har vært åpnet.
@@ -42,7 +43,8 @@ prisgrafen for alle beregnede alternativer, sammen med avviksårsakene.
 Prosjektpanelet og resultatene vises ved siden av hverandre på store skjermer.
 På nettbrett og mobil kommer prosjektoppsettet før resultatene. Grafområdet
 bruker container queries for å flytte inspektøren under grafen når selve
-arbeidsflaten er smal. Tabellrulling skjer i tabellens egen region.
+arbeidsflaten er smal. På mobil vises godkjente alternativer som kort, med
+samme søk, sortering og tall som tabellen på større skjermer.
 
 ## Verifikasjon
 
@@ -56,8 +58,10 @@ De dekker nettverksfeil/retry, alle rangeringsvalg og eksisterende avanserte
 felt, validering, utdaterte resultater, tabellsøk/sortering, grafinteraksjoner
 og fullstendig eksport. De erstatter ikke visuell nettleserkontroll.
 
-Ved siste implementeringsøkt kunne Windows Computer Use ikke verifisere
-Chromes URL og stoppet nettleserinteraksjon. HTTP-ressurser, API-referanse,
-statiske HTML/ARIA-referanser og automatiserte tester ble kontrollert.
-Skjermbilder, virkelig tastatur-/touchbruk, 200 % zoom og visuell kontroll
-ved 320, 600, 1024 og 1440 piksler gjenstår i en tilgjengelig nettleser.
+Resultatoversikten, alternativkort og eksportvalgene er også kontrollert
+med faktisk Plotly-rendering i en separat headless Chrome ved 320, 390,
+430 og 1440 piksler. Breddeskifte beholder grafens zoom uten å gi horisontal
+overflyt på mobil. Manuell touchbruk og skjermleserkontroll gjenstår.
+Rapport-PDF-er er rendret og inspisert. Word-eksporten er åpnet i Microsoft
+Word, testet med tekst-/tabellendringer på en QA-kopi og eksportert fra Word
+for visuell kontroll. Se [rapportarkitekturen](rapporter.md).

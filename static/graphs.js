@@ -157,9 +157,9 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
   const status = grafElement('span', 'grafstatus'); status.setAttribute('role', 'status');
   body.append(surface, panel); figur.append(header, body, status); omraade.appendChild(figur);
 
-  const width = Math.max(280, graf.clientWidth);
+  const width = graf.clientWidth || 280;
   const defaults = grafLayout(spec, width);
-  const layout = {...kopi(saved?.layout || defaults), height:defaults.height, margin:defaults.margin, showlegend:false, uirevision:key};
+  const layout = {...kopi(saved?.layout || defaults), width, height:defaults.height, margin:defaults.margin, showlegend:false, uirevision:key};
   const data = canonical.map((t,i) => ({...kopi(t), visible:saved?.data?.[i]?.visible ?? t.visible}));
   await Plotly.newPlot(graf, data, layout, {responsive:true, displaylogo:false, displayModeBar:false,
     showSendToCloud:false, scrollZoom:false, editable:false,
@@ -417,10 +417,11 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
   options.appendChild(grafElement('p','info','Dra for å panorere. Velg Zoom for områdemarkering. Klikk på et punkt for å feste/fjerne en boks. Rørnavn inspiserer; Vis/Skjul-knappen styrer synlighet.'));
   async function resize() {
     if (disposed || !graf.isConnected || omraade.hidden) return;
-    await Plotly.Plots.resize(graf);
-    const target=grafLayout(spec,graf._fullLayout.width,expanded);
+    const width=graf.clientWidth;
+    if (!width) return;
+    const target=grafLayout(spec,width,expanded);
     internalLayout=true;
-    try {await Plotly.relayout(graf,{height:target.height,margin:target.margin});}
+    try {await Plotly.relayout(graf,{width,height:target.height,margin:target.margin});}
     finally {internalLayout=false;}
     await sync();
   }
