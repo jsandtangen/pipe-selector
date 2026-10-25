@@ -441,10 +441,13 @@ function eksportVisning(graf) {
   const data=graf._pipeCanonical ? graf._pipeCanonical() : kopi(graf.data);
   // Emphasis and HTML controls are transient; exports retain engineering styles.
   layout.showlegend=true;
-  layout.legend={...layout.legend,orientation:'h',x:0,y:-.16,font:{size:10},groupclick:'togglegroup'};
   const width=graf._fullLayout.width;
+  const plotHeight=graf._fullLayout.height-layout.margin.t-layout.margin.b;
+  // Reserve a separate band below ticks and the axis title before the legend.
+  layout.legend={...layout.legend,orientation:'h',x:0,xanchor:'left',
+    y:-(layout.margin.b+20)/plotHeight,yanchor:'top',font:{size:10},groupclick:'togglegroup'};
   const count=data.filter(t=>t.showlegend!==false).length;
-  const extra=32+Math.ceil(count/Math.max(1,Math.floor(width/180)))*22;
+  const extra=52+Math.ceil(count/Math.max(1,Math.floor(width/180)))*22;
   layout.width=width; layout.height=graf._fullLayout.height+extra; layout.margin.b+=extra;
   return {data,layout};
 }

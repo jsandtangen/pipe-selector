@@ -48,6 +48,8 @@ def lag_sammenligningsgraf_for_rapport(ror, anbefalt, *, grafpar="hydraulikk", m
         y = np.arange(len(ror))
         ax.barh(y, values, color=colors, height=.42, zorder=3)
         ax.set_yticks(y, labels, fontsize=9)
+        # Keep a single alternative as a slim bar, with the same calm spacing.
+        ax.set_ylim(-.7, len(ror) - .3)
         ax.invert_yaxis()
         ax.set_title(f"{tittel}  /  {enhet}", loc="left", fontsize=11, color=BLEKK, pad=16, weight="normal")
         high = max(values, default=0) or 1

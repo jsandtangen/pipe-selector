@@ -155,6 +155,21 @@ test('Expand uses same graph and preserves zoom; SVG and PDF strip emphasis with
   await button(area,'Last ned SVG').events.click();const before=JSON.stringify(g.layout);await r.context.eksporterGrafer();assert.equal(JSON.stringify(g.layout),before);assert.equal(r.downloads[0].figure.layout.showlegend,true);
 });
 
+test('Export legend has its own band below the axis title at phone and desktop widths',async()=>{
+  for(const width of [292,900]) {
+    const r=runtime(width),area=r.area();
+    const g=await r.context.tegnInteraktivGraf(spec(7,'pris'),area,{input:{},valgte_ror:[]});
+    const before=JSON.stringify(g.layout);
+    const exported=r.context.eksportVisning(g);
+    const plotHeight=g.layout.height-g.layout.margin.t-g.layout.margin.b;
+    const legendOffset=-exported.layout.legend.y*plotHeight;
+    assert.ok(legendOffset>=g.layout.margin.b+20);
+    assert.equal(exported.layout.legend.yanchor,'top');
+    assert.ok(exported.layout.margin.b>legendOffset+22);
+    assert.equal(JSON.stringify(g.layout),before);
+  }
+});
+
 test('Search keeps ten uniquely identified pipes available',async()=>{
   const r=runtime(),area=r.area();await r.context.tegnInteraktivGraf(spec(10),area,{input:{},valgte_ror:[1]});
   const search=area.querySelector('input');search.value='DN650';search.events.input();
