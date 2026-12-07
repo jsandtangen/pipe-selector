@@ -59,6 +59,7 @@ def _layout(x, y, xmax=None, ymax=None):
 
 def _kurvegraf(ror, parametere, samlet, fargekart):
     xmax = 450 if samlet else 400
+    referanser = () if samlet else tuple(dict.fromkeys(parametere.referansevannforinger_l_s))
     data, annotations, shapes = [], [], []
     pipes, curves, relevant_q, relevant_h = [], [], [parametere.qdim_l_s], [parametere.maks_totalt_tap_m]
     ymax = parametere.maks_totalt_tap_m
@@ -69,7 +70,7 @@ def _kurvegraf(ror, parametere, samlet, fargekart):
         pipes.append(pipe)
         relevant_h.append(r.totalt_tap_m)
         q, v, h, tau = beregn_ledningskarakteristikk_data(
-            r.dn_od_mm, r.sdr, parametere, q_min=1, q_maks=xmax, antall=xmax,
+            r.dn_od_mm, r.sdr, parametere, q_min=1, q_maks=xmax, antall=xmax, q_referanser=referanser,
         )
         q, v, h, tau = [np.asarray(a) for a in (q, v, h, tau)]
         curves.append((q, h))
@@ -99,9 +100,11 @@ def _kurvegraf(ror, parametere, samlet, fargekart):
             if qh is not None:
                 punkter.append((qh, f"H = {parametere.maks_totalt_tap_m:g} m"))
         else:
-            punkter = [(150, "Referanse"), (300, "Referanse")]
+            punkter = [(x, "Referanse") for x in referanser]
         for x, beskrivelse in punkter:
             y, speed, shear = [float(np.interp(x, q, a)) for a in (h, v, tau)]
+            q_etikett = f"{x:.1f}" if samlet else str(x).removesuffix(".0").replace(".", ",")
+            punkt_hover = hover if samlet else hover.replace("%{x:.2f}", q_etikett)
             relevant_q.append(float(x))
             relevant_h.append(y)
             pipe["points"].append({"label": beskrivelse, "q": float(x), "h": y,
@@ -110,10 +113,10 @@ def _kurvegraf(ror, parametere, samlet, fargekart):
             data.append({"type": "scatter", "mode": "markers", "name": navn, "legendgroup": gruppe,
                          "showlegend": False, "x": [float(x)], "y": [y],
                          "marker": {"color": farge, "size": 7, "symbol": "diamond" if beskrivelse.startswith("H =") else "circle"},
-                         "text": [beskrivelse], "customdata": [[speed, shear]], "hovertemplate": "<b>%{text}</b><br>" + hover})
+                         "text": [beskrivelse], "customdata": [[speed, shear]], "hovertemplate": "<b>%{text}</b><br>" + punkt_hover})
             annotations.append({"x": float(x), "y": y, "xref": "x", "yref": "y",
                                 "axref": "pixel", "ayref": "pixel", "ax": 0, "ay": -80,
-                                "text": f"<b>{navn}</b> · {beskrivelse}<br>Q {x:.1f} l/s · H {y:.2f} m<br>v {speed:.3f} m/s · τ {shear:.3f} Pa",
+                                "text": f"<b>{navn}</b> · {beskrivelse}<br>Q {q_etikett} l/s · H {y:.2f} m<br>v {speed:.3f} m/s · τ {shear:.3f} Pa",
                                 "showarrow": True, "arrowhead": 0, "arrowwidth": 1,
                                 "arrowcolor": farge, "bordercolor": "#dce0e5", "borderwidth": 1,
                                 "borderpad": 8, "bgcolor": "white", "font": {"size": 11},
@@ -126,7 +129,8 @@ def _kurvegraf(ror, parametere, samlet, fargekart):
                 ])
     # Fit the opening view to the operating/reference points. The original
     # sampled arrays remain intact and the complete range is available in UI.
-    view_xmax = max(parametere.qdim_l_s * 1.06, min(xmax, max(relevant_q) * 1.06))
+    view_xmax = max(parametere.qdim_l_s * 1.06, max(referanser, default=0) * 1.06,
+                    min(xmax, max(relevant_q) * 1.06))
     for q, h in curves:
         relevant_h.append(float(np.interp(view_xmax, q, h)))
     view_y = _range(relevant_h)
@@ -151,10 +155,15 @@ def _kurvegraf(ror, parametere, samlet, fargekart):
     thresholds.append(_threshold_label(f"Qdim = {parametere.qdim_l_s:g} l/s", x=parametere.qdim_l_s,
                                         xref="x", y=1, yref="paper", xanchor="right", yanchor="bottom"))
     layout.update(annotations=annotations, shapes=shapes)
+    if samlet:
+        beskrivelse = (f"Tykk linje: τ ≥ {parametere.min_skjaerspenning_pa:g} Pa og totalt tap ≤ {parametere.maks_totalt_tap_m:g} m. "
+                       "Sirkel: τ-grense · diamant: tapsgrense.")
+    else:
+        vannforinger = " og ".join(str(x).removesuffix(".0").replace(".", ",") for x in referanser)
+        beskrivelse = f"Referansepunkter ved {vannforinger} l/s."
     return {"id": "samlet" if samlet else f"ror-{ror[0].dn_od_mm:g}-{ror[0].sdr:g}",
             "tittel": "Samlet ledningskarakteristikk" if samlet else f"Ledningskarakteristikk {_navn(ror[0])}",
-            "beskrivelse": (f"Tykk linje: τ ≥ {parametere.min_skjaerspenning_pa:g} Pa og totalt tap ≤ {parametere.maks_totalt_tap_m:g} m. "
-                            "Sirkel: τ-grense · diamant: tapsgrense.") if samlet else "Referansepunkter ved 150 og 300 l/s.",
+            "beskrivelse": beskrivelse,
             "data": data, "layout": layout, "pipes": pipes,
             "thresholdAnnotations": thresholds,
             "fullRange": {"x": [0, max(xmax, view_xmax)], "y": [0, max(ymax * 1.08, view_y[1])]}}

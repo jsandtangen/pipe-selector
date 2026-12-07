@@ -1,8 +1,10 @@
 """Validerte inndata, rangeringsvalg og resultater for PipeSelector."""
 
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+Referansevannforing = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 
 
 class BeregningsInput(BaseModel):
@@ -71,6 +73,9 @@ class BeregningsInput(BaseModel):
     rho_saltvann_kg_m3: float = Field(default=1030.0, gt=0)
     rho_lodd_kg_m3: float = Field(default=2360.0, gt=0)
     luftfylling_andel: float = Field(default=0.60, ge=0, le=1)
+    referansevannforinger_l_s: tuple[Referansevannforing, Referansevannforing] = Field(
+        default=(150.0, 300.0), description="To referansevannføringer for ledningskarakteristikk [l/s].",
+    )
 
     @field_validator("tillatte_sdr")
     @classmethod

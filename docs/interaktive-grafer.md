@@ -13,10 +13,11 @@ leverer grensepunktene. Hydrauliske formler, kravkontroll, økonomi og
 rangering er uendret. Det eldre `/api/calculations/plots` og CLI-grafene
 beholdes for bakoverkompatibilitet.
 
-Samlet graf beholder beregningsdomenet 1–450 l/s, individuelle grafer
-1–400 l/s, med faste referanser ved 150 og 300 l/s. Standardutsnittet kan
-være tettere enn beregningsdomenet. Grensepunkter og relevante referanser
-inngår i valg av utsnitt; fullt beregningsområde er fortsatt tilgjengelig.
+Samlet graf har beregningsdomenet 1–450 l/s. Enkeltrør har et grunnområde
+på 1–400 l/s som utvides ved behov for å vise de valgte referansepunktene.
+Referansefeltene har standardverdiene 150 og 300 l/s. Endre verdiene ved
+rørutvalget og velg «Plott valgte rør» for å oppdatere grafer og rapportgrunnlag.
+Grensepunkter og relevante referanser inngår i valg av standardutsnitt.
 Brukerens egen zoom skal bevares gjennom interaksjoner.
 
 Skjulte kurver kan gi automatisk tilpassing av standardutsnittet. Etter

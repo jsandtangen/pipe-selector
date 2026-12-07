@@ -127,7 +127,9 @@ def plott_pris_vs_skjaerspenning(resultat_df, parametere: BeregningsInput, show_
     return filnavn
 
 
-def beregn_ledningskarakteristikk_data(DN, SDR, parametere: BeregningsInput, q_min=1, q_maks=400, antall=400):
+def beregn_ledningskarakteristikk_data(
+    DN, SDR, parametere: BeregningsInput, q_min=1, q_maks=400, antall=400, *, q_referanser=(),
+):
     """
     Beregner data for ledningskarakteristikk.
     Returnerer Q, hastighet, total løftehøyde og skjærspenning.
@@ -136,6 +138,11 @@ def beregn_ledningskarakteristikk_data(DN, SDR, parametere: BeregningsInput, q_m
     ruhet_m = parametere.ruhet_mm / 1000.0
 
     Q_ls = np.linspace(q_min, q_maks, antall)
+    if q_referanser:
+        q_siste = max(q_referanser)
+        if q_siste > q_maks:
+            Q_ls = np.concatenate((Q_ls, np.linspace(q_maks, q_siste, antall)[1:]))
+        Q_ls = np.union1d(Q_ls, q_referanser)
     Q_m3s = Q_ls / 1000.0
 
     hastigheter = []
@@ -162,12 +169,14 @@ def beregn_ledningskarakteristikk_data(DN, SDR, parametere: BeregningsInput, q_m
 
 def lag_ledningskarakteristikk(DN, SDR, parametere: BeregningsInput, q_markeringer=None, show_plot=False, output_mappe=None, skriv_ut=True):
     if q_markeringer is None:
-        q_markeringer = [150, 300]
+        q_markeringer = parametere.referansevannforinger_l_s
+    q_markeringer = tuple(dict.fromkeys(q_markeringer))
 
     Q_ls, hastigheter, totalt_tap, skjaerspenninger = beregn_ledningskarakteristikk_data(
         DN=DN,
         SDR=SDR,
         parametere=parametere,
+        q_referanser=q_markeringer,
     )
 
     sdr_tekst = str(SDR).replace(".", ",")
@@ -183,7 +192,7 @@ def lag_ledningskarakteristikk(DN, SDR, parametere: BeregningsInput, q_markering
     )
 
     for q_mark in q_markeringer:
-        idx = np.argmin(np.abs(Q_ls - q_mark))
+        idx = np.searchsorted(Q_ls, q_mark)
 
         loftehoyde = totalt_tap[idx]
         v = hastigheter[idx]
@@ -214,7 +223,7 @@ def lag_ledningskarakteristikk(DN, SDR, parametere: BeregningsInput, q_markering
         )
 
         ax.annotate(
-            f"Q = {q_mark:.0f} l/s\n"
+            f"Q = {q_mark:g} l/s\n"
             f"Total løftehøyde = {loftehoyde:.2f} m\n"
             f"v = {v:.2f} m/s\n"
             f"τ = {tau:.2f} Pa",
@@ -235,7 +244,7 @@ def lag_ledningskarakteristikk(DN, SDR, parametere: BeregningsInput, q_markering
             )
         )
 
-    ax.set_xlim(0, 400)
+    ax.set_xlim(0, max(Q_ls[-1], max(q_markeringer, default=0) * 1.06))
     ax.set_ylim(bottom=0)
 
     ax.set_xlabel("Vannmengde Q [l/s]", fontsize=12)

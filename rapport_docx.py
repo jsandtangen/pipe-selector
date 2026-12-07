@@ -16,7 +16,7 @@ from modeller import RapportData
 from plotting import beregn_ledningskarakteristikk_data
 from rapport_felles import (
     FORBEHOLD, _tall, _rornavn, _prosjektgrunnlag, _beregningsparametere,
-    _kriteriestatus, tekniske_rader,
+    _kriteriestatus, _tall_referansevannforing, tekniske_rader,
 )
 from rapport_grafer import lag_ledningsgrafer_for_rapport, lag_sammenligningsgraf_for_rapport
 from visualisering import lag_referansepunkter_for_rapport
@@ -244,7 +244,7 @@ def lag_rapport_docx(rapport: RapportData, generert_tid: datetime | None = None,
         doc.add_heading("Referansepunkter for valgte rør", level=1)
         refs = [["Rør og referanse", "Q l/s", "Tap m", "v m/s", "τ Pa"]]
         for navn, punkt, q, h, v, tau in lag_referansepunkter_for_rapport(valgte, rapport.input):
-            refs.append([f"{navn}\n{punkt}", _tall(q, 1), _tall(h), _tall(v, 3), _tall(tau, 3)])
+            refs.append([f"{navn}\n{punkt}", _tall_referansevannforing(q, punkt), _tall(h), _tall(v, 3), _tall(tau, 3)])
         _tabell(doc, refs, [2.7, 1, 1, 1, 1])
         doc.add_page_break()
         doc.add_heading("Utvalgte beregnede kurvepunkter", level=1)

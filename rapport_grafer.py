@@ -65,12 +65,14 @@ def lag_sammenligningsgraf_for_rapport(ror, anbefalt, *, grafpar="hydraulikk", m
 
 def _kurve(ror, parametere, *, samlet, mobil):
     maximum = 450 if samlet else 400
+    referanser = () if samlet else tuple(dict.fromkeys(parametere.referansevannforinger_l_s))
+    referansetap = []
     fig = Figure(figsize=(4.4 if mobil else 7.8, 4.1 if mobil else 4.4), layout="constrained")
     ax = fig.add_subplot()
     for i, r in enumerate(ror):
         q, _, tap, shear = beregn_ledningskarakteristikk_data(
             DN=r.dn_od_mm, SDR=r.sdr, parametere=parametere,
-            q_min=1, q_maks=maximum, antall=maximum,
+            q_min=1, q_maks=maximum, antall=maximum, q_referanser=referanser,
         )
         q, tap, shear = np.asarray(q), np.asarray(tap), np.asarray(shear)
         color = FARGER[i % len(FARGER)]
@@ -80,10 +82,17 @@ def _kurve(ror, parametere, *, samlet, mobil):
         ax.plot(q, np.where(valid, tap, np.nan), color=color, lw=2.2, label=label)
         # Qdim-verdier tas direkte fra resultatet, ikke fra en ny interpolasjon.
         ax.scatter([parametere.qdim_l_s], [r.totalt_tap_m], color=color, s=25, zorder=5)
+        if referanser:
+            h = tap[np.searchsorted(q, referanser)]
+            referansetap.extend(h)
+            vannforinger = ' og '.join(f'{x:g}'.replace('.', ',') for x in referanser)
+            ax.scatter(referanser, h, facecolors='white', edgecolors=color, s=25, zorder=4,
+                       label=f"Referanse: {vannforinger} l/s")
     ax.axhline(parametere.maks_totalt_tap_m, color="#a1afa4", lw=1, linestyle=(0, (4, 4)))
     ax.axvline(parametere.qdim_l_s, color="#c1cdc3", lw=1, linestyle=(0, (2, 4)))
-    ax.set_xlim(0, max(maximum, parametere.qdim_l_s * 1.05))
-    upper = max(parametere.maks_totalt_tap_m * 1.2, *(r.totalt_tap_m * 1.15 for r in ror))
+    ax.set_xlim(0, max(maximum, parametere.qdim_l_s * 1.05, max(referanser, default=0) * 1.05))
+    upper = max(parametere.maks_totalt_tap_m * 1.2, max(referansetap, default=0) * 1.15,
+                *(r.totalt_tap_m * 1.15 for r in ror))
     ax.set_ylim(0, upper)
     ax.set_xlabel("Vannmengde  /  l/s", fontsize=10, labelpad=10)
     ax.set_ylabel("Totalt tap  /  m", fontsize=10, labelpad=10)

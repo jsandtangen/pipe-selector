@@ -179,7 +179,7 @@ test('Search keeps ten uniquely identified pipes available',async()=>{
 function workspace(r,n=5){
   const price=spec(n,'pris'),combined=spec(n),singles=Array.from({length:n},(_,i)=>spec(1,`ror-${560+i*10}-17`,i));
   r.context.fetch=async(url,options)=>{const p=JSON.parse(options.body);return {ok:true,json:async()=>({grafer:p.vis_prisgraf===false?[combined,...singles]:[price]})};};
-  const area=r.area(),result={input:{qdim_l_s:300},rangering:{strategi:'billigste_godkjent'},godkjente:Array.from({length:n},(_,i)=>({dn_od_mm:560+i*10,sdr:17,sdr_navn:'SDR 17'}))};
+  const area=r.area(),result={input:{qdim_l_s:300,referansevannforinger_l_s:[150,300]},rangering:{strategi:'billigste_godkjent'},godkjente:Array.from({length:n},(_,i)=>({dn_od_mm:560+i*10,sdr:17,sdr_navn:'SDR 17'}))};
   return {area,result,price,combined,singles,payload:{input:result.input,rangering:result.rangering}};
 }
 
@@ -198,6 +198,29 @@ test('Failed comparison rendering leaves report locked',async()=>{
   const r=runtime(),w=workspace(r,1);await r.context.lagAnalyseOmraade(w.payload,w.result);
   const form=w.area.querySelector('form');w.area.querySelectorAll('input').filter(n=>n.type==='checkbox')[0].checked=true;form.events.change();r.Plotly.failId='samlet';
   await form.events.submit({preventDefault(){}});assert.equal(w.area.querySelector('.analyse-rapport').hidden,true);assert.equal(w.area.querySelector('.feilmelding').hidden,false);
+});
+
+test('Edited reference flows are used by the next plot and report',async()=>{
+  const r=runtime(),w=workspace(r,1);w.result.anbefalt=w.result.godkjente[0];
+  const fetchSpecs=r.context.fetch, plotRequests=[], reports=[];
+  r.context.fetch=async(url,options)=>{
+    const request=JSON.parse(options.body);
+    if(request.vis_prisgraf===false)plotRequests.push(request.input.referansevannforinger_l_s);
+    return fetchSpecs(url,options);
+  };
+  r.context.lastNedRapport=async(body)=>{reports.push(plain(body.input.referansevannforinger_l_s));};
+  await r.context.lagAnalyseOmraade(w.payload,w.result);
+  const form=w.area.querySelector('form'), submit=()=>form.events.submit({preventDefault(){}});
+  const inputs=form.querySelector('.analyse-referansevalg').querySelectorAll('input');
+  assert.deepEqual(inputs.map(input=>input.value),['150','300']);
+  await submit();
+  inputs[0].value='125.75';inputs[1].value='510';
+  form.events.change({target:inputs[0]});
+  await w.area.querySelector('.rapport-format').events.click();
+  await submit();
+  await w.area.querySelector('.rapport-format').events.click();
+  assert.deepEqual(plotRequests,[[150,300],[125.75,510]]);
+  assert.deepEqual(reports,plotRequests);
 });
 
 test('Recommendation is preselected but plotting and report generation remain explicit',async()=>{

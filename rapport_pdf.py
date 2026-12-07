@@ -14,7 +14,7 @@ from grafeksport import GrafEksport
 from modeller import RapportData
 from rapport_felles import (
     FORBEHOLD, _tall, _rornavn, _prosjektgrunnlag, _beregningsparametere,
-    _kriteriestatus, tekniske_rader,
+    _kriteriestatus, _tall_referansevannforing, tekniske_rader,
 )
 from rapport_pdf_design import BLEKK, DEMPET, GRONN, LINJE, RorOversikt, registrer_fonter
 from rapport_grafer import lag_ledningsgrafer_for_rapport, lag_sammenligningsgraf_for_rapport
@@ -223,12 +223,12 @@ def lag_rapport_pdf(rapport: RapportData, generert_tid: datetime | None = None,
     for title, image in eksporterte:
         innhold += [PageBreak(), Paragraph("Grafanalyse", stiler["Heading2"]), *figur(title, image)]
         if mobil:
-            innhold.append(tekst("Prikk: Qdim. Tykk kurve: skjærspenning og totalt tap innenfor grensene. Hele kurven vises svakt. Referanseverdiene følger nedenfor.", "Liten"))
+            innhold.append(tekst("Fylt prikk viser Qdim. Åpne sirkler viser referansevannføringer. Den tykke delen av kurven viser hvor kravene til skjærspenning og totalt tap er oppfylt.", "Liten"))
 
     if valgte:
         refs = [["Rør", "Referanse", "Q [l/s]", "Tap [m]", "v [m/s]", "τ [Pa]"]]
         for name, point, q, h, v, tau in lag_referansepunkter_for_rapport(valgte, rapport.input):
-            refs.append([name, point, _tall(q, 1), _tall(h), _tall(v, 3), _tall(tau, 3)])
+            refs.append([name, point, _tall_referansevannforing(q, point), _tall(h), _tall(v, 3), _tall(tau, 3)])
         innhold += [PageBreak(), Paragraph("Referansepunkter", stiler["Heading2"]),
                     tekst("Alle opprinnelige referanse- og grensepunkter. Også punkter som er skjult i grafvisningen.", "Liten")]
         if mobil:

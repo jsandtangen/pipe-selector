@@ -8,6 +8,12 @@ def _tall(verdi: float, desimaler: int = 2) -> str:
     return f"{verdi:,.{desimaler}f}".replace(",", " ").replace(".", ",")
 
 
+def _tall_referansevannforing(q: float, punkttype: str) -> str:
+    if punkttype == "Referanse" and q != round(q, 1):
+        return str(q).replace(".", ",")
+    return _tall(q, 1)
+
+
 def _rornavn(ror: RorResultat) -> str:
     return f"DN/OD {_tall(ror.dn_od_mm, 0)} SDR {ror.sdr:g}".replace(".", ",")
 

@@ -33,6 +33,18 @@ async function lagAnalyseOmraade(payload, resultat) {
     return input;
   });
   fieldset.appendChild(options);
+  const references = grafElement('div', 'analyse-referansevalg');
+  references.setAttribute('role', 'group');
+  references.setAttribute('aria-label', 'Referansevannføringer');
+  const referenceInputs = resultat.input.referansevannforinger_l_s.map((value, index) => {
+    const label = grafElement('label', '', `Referanse ${index + 1} (l/s)`);
+    const input = document.createElement('input');
+    input.type = 'number'; input.step = 'any'; input.min = '0'; input.required = true;
+    input.value = String(value);
+    label.appendChild(input); references.appendChild(label);
+    return input;
+  });
+  fieldset.appendChild(references);
   const selectionActions = grafElement('div', 'grafvalg-handlinger');
   const plot = grafElement('button', '', 'Plott valgte rør'); plot.type = 'submit'; plot.disabled = true;
   const count = grafElement('span', 'info'); count.setAttribute('role', 'status');
@@ -85,6 +97,7 @@ async function lagAnalyseOmraade(payload, resultat) {
   let active = 'pris';
   let requestVersion = 0;
   let plottedSelection = [];
+  let plottedInput = resultat.input;
   let priceReady = false;
   let comparisonReady = false;
   let plotting = false;
@@ -128,7 +141,7 @@ async function lagAnalyseOmraade(payload, resultat) {
   }
   function register() {
     if (!root.isConnected) return;
-    registrerAnalyseGrafer([...(priceSpec ? [priceSpec] : []),...curveSpecs], {...payload,valgte_ror:plottedSelection});
+    registrerAnalyseGrafer([...(priceSpec ? [priceSpec] : []),...curveSpecs], {...payload,input:plottedInput,valgte_ror:plottedSelection});
     tabButtons.get('samlet').disabled = !curveSpecs.length;
     tabButtons.get('enkel').disabled = !curveSpecs.length;
   }
@@ -194,8 +207,8 @@ async function lagAnalyseOmraade(payload, resultat) {
     curveSpecs=[];plottedSelection=[];comparisonReady=false;singleSelect.replaceChildren();register();updateReport();
     document.getElementById('steg-analyse')?.classList.remove('aktiv');
   }
-  form.addEventListener('change',()=>{
-    if (plotting) return;
+  form.addEventListener('change',event=>{
+    if (plotting || referenceInputs.includes(event?.target)) return;
     const selected=selectedPipes();
     selectionSummary.textContent = selected.length ? `Velg rør til sammenligning · ${selected.length} valgt` : 'Velg rør til sammenligning';
     selection.open = true; reportStatus.textContent='';
@@ -205,16 +218,24 @@ async function lagAnalyseOmraade(payload, resultat) {
   });
   async function plotSelection(event) {
     event?.preventDefault(); const selected=selectedPipes();if(plotting || !selected.length || !priceReady)return;
+    const values = referenceInputs.map(input => Number(input.value));
+    const invalid = values.findIndex(value => !Number.isFinite(value) || value <= 0);
+    if (invalid !== -1) {
+      showError('Oppgi to positive referansevannføringer i l/s.');
+      referenceInputs[invalid].focus();
+      return;
+    }
     plotting=true;plot.disabled=true;fieldset.disabled=true;plot.textContent='Plotter …';report.hidden=true;clearError();
     try {
       clearCurves();
       if (active !== 'pris') await show('pris');
       setLoading('Laster grafdata for valgte rør …');
-      const body={...payload,valgte_ror:selected,vis_prisgraf:false};
+      const input = {...resultat.input, referansevannforinger_l_s:values};
+      const body={...payload,input,valgte_ror:selected,vis_prisgraf:false};
       const specs=await fetchSpecs(body);
       if (!root.isConnected) return;
       if (!specs.some(spec => spec.id === 'samlet')) throw new Error('Sammenligningsgrafen mangler. Prøv igjen.');
-      curveSpecs=specs;plottedSelection=selected;
+      curveSpecs=specs;plottedSelection=selected;plottedInput=input;
       curveSpecs.forEach(spec=>{
         addEntry(spec,body);
         if(spec.id!=='samlet') {const option=grafElement('option','',spec.pipes?.[0]?.label||spec.tittel);option.value=spec.id;singleSelect.appendChild(option);}
@@ -236,7 +257,7 @@ async function lagAnalyseOmraade(payload, resultat) {
     fieldset.disabled = true; workspace.inert = true; plot.disabled = true;
     report.setAttribute('aria-busy', 'true');
     try {
-      await lastNedRapport({input:resultat.input,rangering:resultat.rangering,valgte_ror:plottedSelection},b,reportStatus,format);
+      await lastNedRapport({input:plottedInput,rangering:resultat.rangering,valgte_ror:plottedSelection},b,reportStatus,format);
     } finally {
       exportButtons.forEach(button => {button.disabled = false;});
       fieldset.disabled = false; workspace.inert = false;
@@ -252,13 +273,14 @@ async function lagAnalyseOmraade(payload, resultat) {
   async function loadPrice() {
     priceReady=false;updateSelection();clearError();setLoading('Laster prisgraf …');
     try {
-      const specs=await fetchSpecs({...payload,valgte_ror:[]});
+      const body = {...payload, input:resultat.input, valgte_ror:[]};
+      const specs=await fetchSpecs(body);
       if (!root.isConnected) return;
       priceSpec=specs.find(spec => spec.id === 'pris');
       if (!priceSpec) throw new Error('Prisgrafen mangler. Prøv igjen.');
       const previous=entries.get('pris');
       if (previous) {rensGrafer(previous.host);previous.host.remove();entries.delete('pris');}
-      addEntry(priceSpec,{...payload,valgte_ror:[]});register();await show('pris');
+      addEntry(priceSpec,body);register();await show('pris');
     } catch(e) {showError('Prisgrafen kunne ikke lastes: '+e.message, loadPrice);}
     finally {setLoading('');updateSelection();}
   }

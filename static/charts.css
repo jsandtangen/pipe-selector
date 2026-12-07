@@ -15,6 +15,9 @@
 .analyse-utvalgsliste label:hover { border-color: #9db8a9; }
 .analyse-utvalg .grafvalg > fieldset > legend { font-size: 11px; }
 .analyse-utvalg .grafvalg > fieldset > .info { font-size: 11px; margin: 0; }
+.analyse-referansevalg { display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); gap: 12px; margin-bottom: 16px; }
+.analyse-referansevalg label { margin: 0; }
+.analyse-referansevalg input { margin-top: 4px; }
 .analyse-utvalg .grafvalg-handlinger { gap: 16px; }
 .analyse-utvalg .grafvalg-handlinger button { min-height: 42px; padding: 10px 18px; font-size: 13px; }
 .analyse-rapport { padding: 16px 20px; margin-block: 12px 20px; }

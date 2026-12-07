@@ -13,7 +13,9 @@ function grafElement(tag, className, text) {
 }
 
 function grafNokkel(spec, payload) {
-  return JSON.stringify([spec.id, payload.input, payload.rangering, spec.id === 'pris' ? [] : payload.valgte_ror]);
+  const {referansevannforinger_l_s, ...input} = payload.input;
+  const references = spec.id.startsWith('ror-') ? referansevannforinger_l_s : null;
+  return JSON.stringify([spec.id, input, payload.rangering, spec.id === 'pris' ? [] : payload.valgte_ror, references]);
 }
 
 function registrerAnalyseGrafer(specs, payload) {
@@ -282,7 +284,8 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
     const values = currentPoint ? {q:currentPoint.q,h:currentPoint.h,v:currentPoint.v,tau:currentPoint.tau,price:pipe.values.price} : pipe.values;
     const dl = grafElement('dl','analyse-verdier');
     for (const [label,value,unit,digits] of [['Vannmengde',values.q,'l/s',1],['Totalt tap',values.h,'m',2],['Hastighet',values.v,'m/s',3],['Skjærspenning',values.tau,'Pa',3],['Kostnad',values.price,'MNOK',2]]) {
-      const row = grafElement('div'); row.append(grafElement('dt','',label),grafElement('dd','',`${grafTall(value,digits)} ${unit}`)); dl.appendChild(row);
+      const precision = unit === 'l/s' && currentPoint?.label === 'Referanse' ? 20 : digits;
+      const row = grafElement('div'); row.append(grafElement('dt','',label),grafElement('dd','',`${grafTall(value,precision)} ${unit}`)); dl.appendChild(row);
     }
     details.appendChild(dl);
     if (visibleGroups().get(pipe.id) === false) details.append(grafElement('p','info','Dette røret er skjult i grafen.'));
@@ -295,7 +298,7 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
           || (spec.id==='pris'?{...pipe.values,label:'Qdim'}:null);
         const label = metadata?.label || 'Valgt punkt';
         const row = grafElement('div','analyse-referanse');
-        const inspectButton=button(row,`${label} · ${grafTall(metadata?.q ?? p.x,1)} l/s`,'Inspiser ' + label,() => inspect(pipe.id,metadata || {label,q:p.x,h:p.y,v:null,tau:null}),'analyse-punktvalg');
+        const inspectButton=button(row,`${label} · ${grafTall(metadata?.q ?? p.x,label === 'Referanse' ? 20 : 1)} l/s`,'Inspiser ' + label,() => inspect(pipe.id,metadata || {label,q:p.x,h:p.y,v:null,tau:null}),'analyse-punktvalg');
         inspectButton.dataset.point=p.name;inspectButton.dataset.action='inspect';
         const pin = button(row,pins.has(p.name)?'−':'+',pins.has(p.name)?'Fjern festet punkt':'Fest punkt i grafen',() => togglePin(p),'analyse-punktfest');
         pin.dataset.point=p.name;pin.dataset.action='pin';

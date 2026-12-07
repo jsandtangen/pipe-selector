@@ -70,6 +70,32 @@ def test_ukjent_ror_avvises_og_tomt_utvalg_virker(resultat):
     assert [g["id"] for g in lag_interaktive_grafer(resultat, [])] == ["pris"]
 
 
+def test_valgte_referanser_brukes_i_graf_og_rapport(resultat):
+    r = resultat.godkjente[0]
+    valg = [RorGrafValg(dn_od_mm=r.dn_od_mm, sdr=r.sdr)]
+    referanser = (0.75, 510.25)
+    body = {"input": {**resultat.input.model_dump(), "referansevannforinger_l_s": referanser},
+            "rangering": {"strategi": "billigste_godkjent"},
+            "valgte_ror": [v.model_dump() for v in valg]}
+    response = TestClient(api.app).post("/api/calculations/interactive-plots", json=body)
+    assert response.status_code == 200
+    pris, samlet, graf = response.json()["grafer"]
+    assert [pris, samlet] == lag_interaktive_grafer(resultat, valg)[:2]
+    parametere = BeregningsInput.model_validate(body["input"])
+    punkter = graf["pipes"][0]["points"]
+    assert [punkt["q"] for punkt in punkter] == list(referanser)
+    assert graf["layout"]["xaxis"]["range"][1] > max(referanser)
+    assert "0,75" in graf["beskrivelse"] and "510,25" in graf["beskrivelse"]
+    rapportrader = lag_referansepunkter_for_rapport([r], parametere)
+    for punkt in punkter:
+        q = punkt["q"]
+        _, v, h, tau = beregn_ledningskarakteristikk_data(
+            r.dn_od_mm, r.sdr, parametere, q_min=q, q_maks=q, antall=1,
+        )
+        assert (punkt["h"], punkt["v"], punkt["tau"]) == (h[0], v[0], tau[0])
+        assert [graf["pipes"][0]["label"], "Referanse", q, h[0], v[0], tau[0]] in rapportrader
+
+
 @pytest.mark.parametrize("antall", [1, 3, 5])
 def test_rapportreferanser_beholder_alle_markorverdier(resultat, antall):
     ror = resultat.godkjente[:antall]
