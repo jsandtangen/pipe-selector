@@ -12,6 +12,8 @@ FARGER = [
     "#1764c0", "#a05b24", "#287b65", "#7756a3", "#b34f68", "#477b91", "#777126",
     "#bd761b", "#4c5caa", "#9d466e", "#4b8150", "#986f48",
 ]
+UTHEVING_MIN_SKJAERSPENNING_PA = 2.0
+Q_MAKS_ETIKETT = "Maks. vannføring"
 
 
 def _navn(r):
@@ -85,12 +87,19 @@ def _kurvegraf(ror, parametere, samlet, fargekart):
         qt = finn_krysning_q(q, tau, parametere.min_skjaerspenning_pa)
         qh = finn_krysning_q(q, h, parametere.maks_totalt_tap_m)
         relevant_q.extend(float(x) for x in (qt, qh) if x is not None)
-        if samlet and qt is not None and qh is not None and qt < qh:
-            mask = (q >= qt) & (q <= qh)
-            data.append({"type": "scatter", "mode": "lines", "name": navn, "legendgroup": gruppe,
-                         "showlegend": False, "x": q[mask].tolist(), "y": h[mask].tolist(),
-                         "customdata": np.column_stack([v[mask], tau[mask]]).tolist(),
-                         "line": {"color": farge, "width": 4.5}, "hovertemplate": hover})
+        if samlet:
+            pipe["highlightedByDefault"] = qh is not None
+            q_start = finn_krysning_q(q, tau, UTHEVING_MIN_SKJAERSPENNING_PA)
+            q_slutt = q[-1] if qh is None else qh
+            har_uthevingssegment = q_start is not None and q_start < q_slutt
+            if har_uthevingssegment:
+                relevant_q.append(float(q_start))
+                q_segment = np.concatenate(([q_start], q[(q > q_start) & (q < q_slutt)], [q_slutt]))
+                data.append({"type": "scatter", "mode": "lines", "name": navn, "legendgroup": gruppe,
+                             "showlegend": False, "hoverinfo": "skip",
+                             "x": q_segment.tolist(), "y": np.interp(q_segment, q, h).tolist(),
+                             "customdata": np.column_stack([np.interp(q_segment, q, a) for a in (v, tau)]).tolist(),
+                             "line": {"color": farge, "width": 4.5}, "opacity": 1 if qh is not None else 0})
         punkter = []
         if samlet:
             if qt is not None:
@@ -99,20 +108,26 @@ def _kurvegraf(ror, parametere, samlet, fargekart):
                                "yref": "paper", "name": gruppe, "line": {"color": farge, "dash": "dot", "width": 1}})
             if qh is not None:
                 punkter.append((qh, f"H = {parametere.maks_totalt_tap_m:g} m"))
+            elif har_uthevingssegment:
+                punkter.append((q_slutt, Q_MAKS_ETIKETT))
         else:
             punkter = [(x, "Referanse") for x in referanser]
         for x, beskrivelse in punkter:
             y, speed, shear = [float(np.interp(x, q, a)) for a in (h, v, tau)]
             q_etikett = f"{x:.1f}" if samlet else str(x).removesuffix(".0").replace(".", ",")
             punkt_hover = hover if samlet else hover.replace("%{x:.2f}", q_etikett)
-            relevant_q.append(float(x))
-            relevant_h.append(y)
+            er_q_maks = beskrivelse == Q_MAKS_ETIKETT
+            # Behold det opprinnelige åpningsutsnittet når maks. Q markeres.
+            if not er_q_maks:
+                relevant_q.append(float(x))
+                relevant_h.append(y)
             pipe["points"].append({"label": beskrivelse, "q": float(x), "h": y,
                                    "v": speed, "tau": shear, "traceIndex": len(data),
                                    "annotationIndex": len(annotations)})
             data.append({"type": "scatter", "mode": "markers", "name": navn, "legendgroup": gruppe,
                          "showlegend": False, "x": [float(x)], "y": [y],
-                         "marker": {"color": farge, "size": 7, "symbol": "diamond" if beskrivelse.startswith("H =") else "circle"},
+                         "marker": {"color": farge, "size": 7,
+                                    "symbol": "diamond" if er_q_maks or beskrivelse.startswith("H =") else "circle"},
                          "text": [beskrivelse], "customdata": [[speed, shear]], "hovertemplate": "<b>%{text}</b><br>" + punkt_hover})
             annotations.append({"x": float(x), "y": y, "xref": "x", "yref": "y",
                                 "axref": "pixel", "ayref": "pixel", "ax": 0, "ay": -80,
@@ -156,8 +171,8 @@ def _kurvegraf(ror, parametere, samlet, fargekart):
                                         xref="x", y=1, yref="paper", xanchor="right", yanchor="bottom"))
     layout.update(annotations=annotations, shapes=shapes)
     if samlet:
-        beskrivelse = (f"Tykk linje: τ ≥ {parametere.min_skjaerspenning_pa:g} Pa og totalt tap ≤ {parametere.maks_totalt_tap_m:g} m. "
-                       "Sirkel: τ-grense · diamant: tapsgrense.")
+        beskrivelse = (f"Valgte kurver utheves fra {UTHEVING_MIN_SKJAERSPENNING_PA:g} Pa til tapsgrensen eller {xmax:g} l/s. "
+                       "Sirkel: min. skjærspenning · diamant: løftehøyde- eller vannføringsgrense.")
     else:
         vannforinger = " og ".join(str(x).removesuffix(".0").replace(".", ",") for x in referanser)
         beskrivelse = f"Referansepunkter ved {vannforinger} l/s."
@@ -170,7 +185,7 @@ def _kurvegraf(ror, parametere, samlet, fargekart):
 
 
 def lag_referansepunkter_for_rapport(ror, parametere):
-    """Alle opprinnelige grafmarkører, også når tekstbokser er skjult i UI-et."""
+    """Alle grafmarkører, også når tekstbokser er skjult i UI-et."""
     rader = []
     for r in ror:
         gruppe = f"{r.dn_od_mm:g}-{r.sdr:g}"

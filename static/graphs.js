@@ -114,6 +114,9 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
   const saved = grafTilstander.get(key);
   const pipes = grafAlternativer(spec);
   const canonical = kopi(spec.data);
+  const samlet = spec.id === 'samlet';
+  const isThickSegment = t => t.mode === 'lines' && t.showlegend === false;
+  const highlighted = new Set(saved?.highlighted ?? pipes.filter(pipe => pipe.highlightedByDefault).map(pipe => pipe.id));
   const points = kopi(saved?.points || (spec.layout.annotations || []).map(a => ({...a, group:a.name, name:punktId(a.name,a.x,a.y)})));
   const pins = new Set(saved?.pins || []);
   const placements = new Map(saved?.placements || []);
@@ -162,7 +165,11 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
   const width = graf.clientWidth || 280;
   const defaults = grafLayout(spec, width);
   const layout = {...kopi(saved?.layout || defaults), width, height:defaults.height, margin:defaults.margin, showlegend:false, uirevision:key};
-  const data = canonical.map((t,i) => ({...kopi(t), visible:saved?.data?.[i]?.visible ?? t.visible}));
+  function curveOpacity(trace) {
+    if (samlet && isThickSegment(trace)) return highlighted.has(trace.legendgroup) ? 1 : 0;
+    return trace.opacity;
+  }
+  const data = canonical.map((t,i) => ({...kopi(t), opacity:curveOpacity(t), visible:saved?.data?.[i]?.visible ?? t.visible}));
   await Plotly.newPlot(graf, data, layout, {responsive:true, displaylogo:false, displayModeBar:false,
     showSendToCloud:false, scrollZoom:false, editable:false,
     edits:{annotationPosition:false, annotationText:false, annotationTail:true}});
@@ -173,11 +180,11 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
     return new Map(graf.data.filter(t => t.showlegend !== false).map(t => [t.legendgroup, t.visible !== 'legendonly' && t.visible !== false]));
   }
   function canonicalData() {
-    return canonical.map((t,i) => ({...kopi(t), visible:graf.data[i].visible ?? t.visible}));
+    return canonical.map((t,i) => ({...kopi(t), opacity:curveOpacity(t), visible:graf.data[i].visible ?? t.visible}));
   }
   function save() {
     grafTilstander.set(key, {data:canonicalData(), layout:kopi(graf.layout), points:kopi(points), pins:[...pins], placements:[...placements], selected,
-      userZoom,size:{width:graf._fullLayout.width,height:graf._fullLayout.height}});
+      highlighted:[...highlighted],userZoom,size:{width:graf._fullLayout.width,height:graf._fullLayout.height}});
     if (grafTilstander.size > 64) grafTilstander.delete(grafTilstander.keys().next().value);
   }
   function applyEmphasis() {
@@ -187,8 +194,8 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
       internalStyle = true;
       try {
         await Plotly.restyle(graf, {
-          opacity:canonical.map(t => (t.opacity ?? 1) * (group && t.legendgroup !== group ? .28 : 1)),
-          'line.width':canonical.map(t => t.line ? t.line.width + (group === t.legendgroup ? 1 : 0) : undefined),
+          opacity:canonical.map(t => (curveOpacity(t) ?? 1) * (group && t.legendgroup !== group ? .28 : 1)),
+          'line.width':canonical.map(t => t.line ? t.line.width + (!samlet && group === t.legendgroup ? 1 : 0) : undefined),
           zorder:canonical.map(t => group === t.legendgroup ? 3 : (t.zorder || 0)),
         });
       } finally { internalStyle = false; }
@@ -261,6 +268,16 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
     list.querySelectorAll('[data-role="inspect"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === selected)));
     return applyEmphasis();
   }
+  function addHighlightButton(parent, pipe) {
+    const control = button(parent, 'Uthev', 'Uthev ' + pipe.label, async b => {
+      if (highlighted.has(pipe.id)) highlighted.delete(pipe.id);
+      else highlighted.add(pipe.id);
+      b.setAttribute('aria-pressed', String(highlighted.has(pipe.id)));
+      save();
+      await applyEmphasis();
+    }, 'analyse-rorutheving');
+    control.setAttribute('aria-pressed', String(highlighted.has(pipe.id)));
+  }
   async function togglePin(point) {
     pins.has(point.name) ? pins.delete(point.name) : pins.add(point.name);
     await sync(); renderDetails();
@@ -331,10 +348,20 @@ async function tegnInteraktivGraf(spec, omraade, payload) {
       pick.addEventListener('mouseenter',() => {hovered=pipe.id; applyEmphasis();});
       pick.addEventListener('mouseleave',() => {hovered=null; applyEmphasis();});
       pick.addEventListener('focus',() => {focusGroup=pipe.id;renderDetails();applyEmphasis();});
+      if (samlet) addHighlightButton(row, pipe);
       const show = button(row,'Skjul','Vis eller skjul '+pipe.label,() => toggleGroup(pipe.id),'analyse-rorsynlighet');
       show.dataset.role='visibility'; show.dataset.group=pipe.id;
       show.setAttribute('aria-pressed',String(visibleGroups().get(pipe.id)!==false)); list.appendChild(row);
     });
+  } else if (samlet && pipes.length === 1) {
+    const [pipe] = pipes;
+    const row = grafElement('div','analyse-rorrad');
+    const label = grafElement('span','analyse-rorvalg',pipe.label);
+    label.style.setProperty('--kurvefarge',pipe.color);
+    row.appendChild(label);
+    addHighlightButton(row,pipe);
+    list.appendChild(row);
+    panel.appendChild(list);
   }
   panel.appendChild(details); renderDetails();
   panel.addEventListener('focusout',event => {
@@ -442,7 +469,7 @@ function eksportVisning(graf) {
   const state= graf._pipeKey ? grafTilstander.get(graf._pipeKey) : null;
   const layout=kopi(state?.layout || graf.layout);
   const data=graf._pipeCanonical ? graf._pipeCanonical() : kopi(graf.data);
-  // Emphasis and HTML controls are transient; exports retain engineering styles.
+  // Keep manual line styling in exports, without temporary inspection styling.
   layout.showlegend=true;
   const width=graf._fullLayout.width;
   const plotHeight=graf._fullLayout.height-layout.margin.t-layout.margin.b;

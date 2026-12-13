@@ -8,6 +8,7 @@ from PIL import Image
 
 import api
 import rapport_pdf
+import visualisering
 from config import CSV_FIL
 from data_io import les_ror_csv
 from grafeksport import GrafEksport
@@ -53,15 +54,64 @@ def test_interaktive_kurver_er_identiske_med_opprinnelige_data(resultat, antall)
         np.testing.assert_array_equal(trace["customdata"], np.column_stack([v, tau]))
         qt = finn_krysning_q(q, tau, resultat.input.min_skjaerspenning_pa)
         qh = finn_krysning_q(q, h, resultat.input.maks_totalt_tap_m)
-        valid = [t for t in samlet["data"] if t["name"] == navn and t.get("line", {}).get("width") == 4.5]
-        if qt is not None and qh is not None and qt < qh:
-            mask = (q >= qt) & (q <= qh)
-            np.testing.assert_array_equal(valid[0]["x"], np.asarray(q)[mask])
-        else:
-            assert not valid
+        pipe = next(p for p in samlet["pipes"] if p["label"] == navn)
+        assert pipe["highlightedByDefault"] == (qh is not None)
         annotations = [a for a in samlet["layout"]["annotations"] if a["name"] == trace["legendgroup"]]
-        assert [a["x"] for a in annotations] == [x for x in (qt, qh) if x is not None]
+        forventet_q = [x for x in (qt, qh) if x is not None]
+        q_start = finn_krysning_q(q, tau, 2.0)
+        if qh is None and q_start is not None and q_start < q[-1]:
+            forventet_q.append(q[-1])
+        assert [a["x"] for a in annotations] == forventet_q
     assert resultat.model_dump() == before
+
+
+@pytest.mark.parametrize("h,tau,forhandsvalgt,segment", [
+    ([10, 50, 90, 110], [1, 3, 4, 5], True, [51, 101, 151]),
+    ([10, 20, 30, 60], [1, 3, 4, 5], False, [51, 101, 201, 450]),
+    ([10, 90, 95, 110], [1, 3, 4, 5], True, [51, 76]),
+    ([10, 130, 140, 150], [1, 3, 4, 5], True, None),
+    ([10, 50, 90, 110], [1, 1.3, 1.6, 1.9], True, None),
+    ([10, 20, 30, 60], [1, 1.3, 1.6, 2], False, None),
+])
+def test_uthevingen_avgrenses_av_to_pa_og_forste_ovre_grense(resultat, monkeypatch, h, tau, forhandsvalgt, segment):
+    q = [1, 101, 201, 450]
+    v = [0.01, 1, 2, 4.5]
+    monkeypatch.setattr(visualisering, "beregn_ledningskarakteristikk_data", lambda *args, **kwargs: (q, v, h, tau))
+    input = resultat.input.model_copy(update={"min_skjaerspenning_pa": 3.5, "maks_totalt_tap_m": 70})
+    resultat = resultat.model_copy(update={"input": input})
+    r = resultat.godkjente[0]
+    valgt = [RorGrafValg(dn_od_mm=r.dn_od_mm, sdr=r.sdr)]
+    samlet = lag_interaktive_grafer(resultat, valgt, False)[0]
+
+    pipe = samlet["pipes"][0]
+    assert pipe["highlightedByDefault"] is forhandsvalgt
+    q_maks_punkter = [p for p in pipe["points"] if p["label"] == "Maks. vannføring"]
+    assert len(q_maks_punkter) == (segment is not None and not forhandsvalgt)
+    kurve, *utheving = [t for t in samlet["data"] if t["mode"] == "lines"]
+    assert kurve["x"] == q and kurve["y"] == h
+    assert kurve["line"]["width"] == 1.5
+    if segment is None:
+        assert not utheving
+        return
+    [tykk_linje] = utheving
+    assert tykk_linje["line"]["width"] == 4.5
+    assert tykk_linje["opacity"] == int(forhandsvalgt)
+    np.testing.assert_allclose(tykk_linje["x"], segment)
+    np.testing.assert_allclose(tykk_linje["y"], np.interp(segment, q, h))
+    assert tykk_linje["customdata"][0][1] == pytest.approx(2)
+    assert tykk_linje["y"][-1] == pytest.approx(70 if forhandsvalgt else h[-1])
+    if q_maks_punkter:
+        [punkt] = q_maks_punkter
+        assert [punkt[key] for key in ("q", "h", "v", "tau")] == [q[-1], h[-1], v[-1], tau[-1]]
+        markor = samlet["data"][punkt["traceIndex"]]
+        assert markor["marker"]["symbol"] == "diamond"
+        assert markor["x"] == [tykk_linje["x"][-1]]
+        assert markor["y"] == [tykk_linje["y"][-1]]
+        assert markor["customdata"] == [tykk_linje["customdata"][-1]]
+        assert all(field in markor["hovertemplate"] for field in ("Q =", "Total løftehøyde", "v =", "τ ="))
+        boks = samlet["layout"]["annotations"][punkt["annotationIndex"]]
+        assert boks["text"].endswith("Q 450.0 l/s · H 60.00 m<br>v 4.500 m/s · τ 5.000 Pa")
+        assert samlet["layout"]["xaxis"]["range"][1] == pytest.approx(318)
 
 
 def test_ukjent_ror_avvises_og_tomt_utvalg_virker(resultat):

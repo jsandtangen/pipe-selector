@@ -69,6 +69,7 @@ function spec(n=3,id='samlet',start=0) {
       metadata.points.push({label:'Dimensjonerende punkt',q:300,h:50+i,v:1.8,tau:6.2,traceIndex:data.length,annotationIndex:null});
       data.push({type:'scatter',mode:'markers',name:label,legendgroup:group,x:[50+i],y:[6.2],marker:{color,size:12},customdata:[[50+i,1.8]]});
     }else{
+      if(id==='samlet') metadata.highlightedByDefault=true;
       data.push({name:label,mode:'lines',legendgroup:group,x:[0,450],y:[0,100],line:{color,width:1.5},opacity:.35,customdata:[[0,0],[3,10]]});
       data.push({name:label,mode:'lines',legendgroup:group,showlegend:false,x:[100,300],y:[20,70],line:{color,width:4.5},customdata:[[1,2],[3,8]]});
       metadata.points.push({label:'τ = 2 Pa',q:x,h:y,v:1.4,tau:2,traceIndex:data.length,annotationIndex:annotations.length});
@@ -90,14 +91,15 @@ async function clickPoint(g,x=100,y=20){await g.events.plotly_click({points:[{x,
 for(const width of [320,768,1120])for(const count of [1,3,5,10])test(`Integrated defaults ${count} pipes / ${width}px`,async()=>{
   const r=runtime(width),area=r.area();const g=await r.context.tegnInteraktivGraf(spec(count),area,{input:{q:300},valgte_ror:[count]});
   assert.ok(g.layout.height<=470);assert.equal(g.layout.annotations.filter(a=>a.showarrow).length,0);assert.equal(g.layout.annotations[0].text,'H max = 70 m');assert.equal(g.config.displayModeBar,false);
-  assert.equal(area.querySelectorAll('.analyse-rorvalg').length,count>1?count:0);
+  assert.equal(area.querySelectorAll('[data-role="inspect"]').length,count>1?count:0);
+  assert.equal(area.querySelectorAll('.analyse-rorutheving').length,count);
   assert.equal(area.querySelectorAll('input').length,count>=6?1:0);
 });
 
 test('Hover/focus are temporary; inspect selection and hiding are distinct; exports are canonical',async()=>{
   const r=runtime(),area=r.area(),s=spec(3);const g=await r.context.tegnInteraktivGraf(s,area,{input:{},valgte_ror:[1]});
   const pick=area.querySelectorAll('.analyse-rorvalg')[1];
-  pick.events.mouseenter();await ready(g);assert.ok(g.data[0].opacity<s.data[0].opacity);assert.ok(g.data[3].line.width>s.data[3].line.width);
+  pick.events.mouseenter();await ready(g);assert.ok(g.data[0].opacity<s.data[0].opacity);assert.equal(g.data[3].line.width,s.data[3].line.width);
   let out=r.context.eksportVisning(g);assert.equal(out.data[0].opacity,s.data[0].opacity);assert.equal(out.data[3].line.width,s.data[3].line.width);
   pick.events.mouseleave();await ready(g);assert.equal(g.data[0].opacity,s.data[0].opacity);
   pick.events.focus();await ready(g);assert.ok(area.querySelector('.analyse-verdier'));assert.equal(pick.attrs['aria-pressed'],'false');
@@ -106,6 +108,38 @@ test('Hover/focus are temporary; inspect selection and hiding are distinct; expo
   await area.querySelectorAll('.analyse-rorsynlighet')[1].events.click();await ready(g);
   assert.equal(g.data[3].visible,'legendonly');assert.equal(pick.attrs['aria-pressed'],'true');
   out=r.context.eksportVisning(g);assert.equal(out.data[3].visible,'legendonly');assert.equal(out.data[0].opacity,s.data[0].opacity);
+});
+
+test('Combined plot toggles default and manually highlighted pipes without hiding their curves',async()=>{
+  const r=runtime(),area=r.area(),s=spec(2),payload={input:{},valgte_ror:[1,2]};
+  s.pipes[1].highlightedByDefault=false;
+  Object.assign(s.data[4],{x:[120,450],y:[20,60],opacity:0});
+  const g=await r.context.tegnInteraktivGraf(s,area,payload);
+  const [reaches,below]=area.querySelectorAll('.analyse-rorutheving');
+  assert.equal(reaches.attrs['aria-pressed'],'true');
+  assert.equal(below.attrs['aria-pressed'],'false');
+  assert.equal(g.data[1].opacity,1);
+  assert.equal(g.data[4].opacity,0);
+  await r.Plotly.relayout(g,{'xaxis.range':[50,350]});
+  await reaches.events.click();
+  await below.events.click();
+  assert.equal(g.data[1].opacity,0);
+  assert.equal(g.data[4].opacity,1);
+  assert.equal(g.data[0].line.width,1.5);
+  assert.equal(g.data[3].line.width,1.5);
+  assert.equal(g.data[4].line.width,4.5);
+  assert.deepEqual(plain(g.data[3].x),[0,450]);
+  assert.deepEqual(plain(g.data[4].x),[120,450]);
+  assert.ok([g.data[0],g.data[3]].every(t=>t.opacity>0 && t.visible!==false && t.visible!=='legendonly'));
+  assert.deepEqual(plain(g.layout.xaxis.range),[50,350]);
+  assert.equal(r.context.eksportVisning(g).data[4].opacity,1);
+  const restored=await r.context.tegnInteraktivGraf(s,r.area(),payload);
+  assert.equal(restored.data[1].opacity,0);
+  assert.equal(restored.data[4].opacity,1);
+  await reaches.events.click();
+  await below.events.click();
+  assert.equal(g.data[1].opacity,1);
+  assert.equal(g.data[4].opacity,0);
 });
 
 test('Manual positions survive clamping, resize, hide/show and restore; thresholds stay separate',async()=>{

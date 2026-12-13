@@ -72,6 +72,8 @@
 .analyse-rorsynlighet { min-width: 36px; min-height: 34px; padding: 4px; color: var(--tekst-svak); background: transparent; border-radius: 6px; font-size: 11px; font-weight: 400; }
 .analyse-rorsynlighet:hover { color: var(--tekst); background: var(--flate-dempet); }
 .analyse-rorsynlighet[aria-pressed="false"] { color: #a2aab5; }
+.analyse-rorutheving { min-height: 34px; padding: 4px 7px; border-radius: 6px; font-size: 11px; }
+.analyse-rorutheving[aria-pressed="true"] { background: var(--flate-dempet); color: var(--tekst); border-color: currentColor; }
 .analyse-inspektor { padding-top: 16px; border-top: 1px solid var(--grense-svak); }
 .analyse-inspektor-tom { margin: 0; font-size: 12px; line-height: 1.6; color: var(--tekst-svak); }
 .analyse-inspektor h4 { margin: 5px 0 14px; font-size: 17px; font-weight: 500; letter-spacing: -.3px; }
@@ -144,5 +146,5 @@
   .analyse-inspektor { padding-top: 16px; border-top: 1px solid var(--grense-svak); }
   .analyse-dialog { width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
   .analyse-sok { font-size: 16px; }
-  .grafknapp, .analyse-rorvalg, .analyse-rorsynlighet, .analyse-punktvalg, .analyse-punktfest { min-height: 40px; }
+  .grafknapp, .analyse-rorvalg, .analyse-rorsynlighet, .analyse-rorutheving, .analyse-punktvalg, .analyse-punktfest { min-height: 40px; }
 }
