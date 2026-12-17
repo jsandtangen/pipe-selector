@@ -1,0 +1,57 @@
+name: Deploy Pipe Selector to Azure
+
+on:
+  push:
+    branches:
+      - design/ultra-redesign
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: pipe-selector-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          IMAGE="pipeselectoracr.azurecr.io/pipe-selector:${GITHUB_SHA}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build -t "$IMAGE" .
+
+      - name: Test Docker container
+        run: |
+          docker run -d --name smoke-test \
+            -p 127.0.0.1:8000:8000 "$IMAGE"
+
+          trap 'docker rm -f smoke-test' EXIT
+
+          curl --fail --retry 20 --retry-connrefused \
+            --retry-delay 2 http://localhost:8000/health
+
+      - name: Login to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Push Docker image to Azure
+        run: |
+          az acr login --name pipeselectoracr
+          docker push "$IMAGE"
+
+      - name: Deploy to Azure Container Apps
+        run: |
+          az containerapp update \
+            --name pipe-selector \
+            --resource-group pipe-selector-rg \
+            --image "$IMAGE"
